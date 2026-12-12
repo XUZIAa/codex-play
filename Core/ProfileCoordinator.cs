@@ -75,6 +75,37 @@ public sealed class ProfileCoordinator
 
     public IReadOnlyList<ManagedProfileRegistration> GetProfiles() => profileManager.GetProfiles();
 
+    public async IAsyncEnumerable<string> QueryUsageAsync(
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellation)
+    {
+        var package = packageLocator.LocateFromPackageRegistration();
+        var cli = Path.Combine(package.InstallLocation, "app", "resources", "codex.exe");
+        if (!File.Exists(cli)) throw new FileNotFoundException("未找到官方 Codex 命令行组件。");
+        var profiles = GetProfiles();
+        foreach (var profile in profiles.Prepend(null))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            var name = profile?.DisplayName ?? "个人空间";
+            string result;
+            try
+            {
+                var home = profile is null ? Paths.PersonalCodexHome :
+                    Paths.CreateProfileScope(profile.ProfileDirectoryName).CompanyCodexHome;
+                LauncherPaths.EnsureNoReparsePoints(home);
+                result = Directory.Exists(home)
+                    ? await AccountUsage.ReadAsync(cli, home, ScrubbedEnvironmentVariables, cancellation)
+                    : "环境目录不存在";
+            }
+            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+            {
+                result = "请求超时，请重试";
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) { result = "查询失败：" + ex.Message; }
+            yield return name + Environment.NewLine + result;
+        }
+    }
+
     public ProfileSetupStatus GetProfileSetupStatus(string? profileId = null) =>
         profileManager.GetSetupStatus(profileId);
 

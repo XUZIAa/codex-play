@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CodexChannelLauncher.Core;
 
@@ -64,6 +65,7 @@ public partial class MainWindow : Window
     private const string PersonalIdentity = "personal";
 
     private readonly ProfileCoordinator coordinator;
+    private CancellationTokenSource? usageQuery;
     private readonly string? previewOutput;
     private readonly DispatcherTimer statusTimer;
     private readonly TrayIconController? trayIcon;
@@ -98,6 +100,7 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        LoadWallpaper();
         RootContent.BeginAnimation(
             OpacityProperty,
             new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(420))
@@ -137,6 +140,126 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void QueryUsage_Click(object sender, RoutedEventArgs e)
+    {
+        if (usageQuery is not null) return;
+        using var pending = new CancellationTokenSource();
+        usageQuery = pending;
+        UsageButton.IsEnabled = false;
+        UsageCards.Children.Clear();
+        UsageScroll.ScrollToTop();
+        UsageOverlay.Visibility = Visibility.Visible;
+        UsageStatus.Text = "正在查询个人空间和隔离环境…";
+        try
+        {
+            await foreach (var item in coordinator.QueryUsageAsync(pending.Token))
+            {
+                if (pending.IsCancellationRequested) return;
+                var lines = item.Split(Environment.NewLine, 2);
+                var panel = new StackPanel();
+                panel.Children.Add(new TextBlock { Text = lines[0], FontSize = 16, FontWeight = FontWeights.SemiBold });
+                panel.Children.Add(new TextBlock
+                {
+                    Text = lines[1], TextWrapping = TextWrapping.Wrap, LineHeight = 23,
+                    Margin = new Thickness(0, 6, 0, 0), Foreground = (Brush)FindResource("TextSecondaryBrush")
+                });
+                UsageCards.Children.Add(new Border
+                {
+                    Background = (Brush)FindResource("Surface2Brush"), CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(18, 14, 18, 14), Margin = new Thickness(0, 0, 8, 10), Child = panel
+                });
+                UsageStatus.Text = $"已处理 {UsageCards.Children.Count} 个环境，正在查询…";
+            }
+            UsageStatus.Text = $"{DateTime.Now:HH:mm:ss}  ·  已处理 {UsageCards.Children.Count} 个环境";
+        }
+        catch (OperationCanceledException) when (pending.IsCancellationRequested) { }
+        catch (Exception ex) { UsageStatus.Text = ex.Message; }
+        finally
+        {
+            usageQuery = null;
+            UsageButton.IsEnabled = true;
+        }
+    }
+
+    private void CloseUsage_Click(object sender, RoutedEventArgs e) => CloseUsage();
+
+    private void CloseUsage()
+    {
+        usageQuery?.Cancel();
+        UsageOverlay.Visibility = Visibility.Collapsed;
+        UsageCards.Children.Clear();
+    }
+
+    private string WallpaperPath => Path.Combine(coordinator.Paths.RuntimeRoot, "wallpaper.jpg");
+
+    private static BitmapImage DecodeWallpaper(Stream stream)
+    {
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.DecodePixelWidth = 1920;
+        bitmap.StreamSource = stream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private void LoadWallpaper()
+    {
+        if (File.Exists(WallpaperPath))
+        {
+            try
+            {
+                using var file = File.OpenRead(WallpaperPath);
+                Wallpaper.Source = DecodeWallpaper(file);
+                return;
+            }
+            catch (Exception ex) { ShowToast("自定义背景加载失败：" + ex.Message, true); }
+        }
+        using var resource = Application.GetResourceStream(new Uri("Assets/Wallpaper.jpg", UriKind.Relative)).Stream;
+        Wallpaper.Source = DecodeWallpaper(resource);
+    }
+
+    private void BackgroundMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        button.ContextMenu.PlacementTarget = button;
+        button.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        button.ContextMenu.IsOpen = true;
+    }
+
+    private void ChooseWallpaper_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "图片文件|*.jpg;*.jpeg;*.png;*.bmp" };
+        if (dialog.ShowDialog(this) != true) return;
+        var temp = WallpaperPath + "." + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.Copy(dialog.FileName, temp);
+            BitmapImage image;
+            using (var stream = File.OpenRead(temp)) image = DecodeWallpaper(stream);
+            File.Move(temp, WallpaperPath, true);
+            Wallpaper.Source = image;
+        }
+        catch (Exception ex) { ShowToast("更换背景失败：" + ex.Message, true); }
+        finally
+        {
+            try { File.Delete(temp); }
+            catch (IOException ex) { ShowToast("临时背景清理失败：" + ex.Message, true); }
+            catch (UnauthorizedAccessException ex) { ShowToast("临时背景清理失败：" + ex.Message, true); }
+        }
+    }
+
+    private void ResetWallpaper_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            File.Delete(WallpaperPath);
+            LoadWallpaper();
+        }
+        catch (Exception ex) { ShowToast("恢复背景失败：" + ex.Message, true); }
+    }
+
     private void Window_SourceInitialized(object? sender, EventArgs e) => NativeAppearance.Apply(this);
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
@@ -145,6 +268,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
+        CloseUsage();
         if (exitRequested || previewOutput is not null)
         {
             return;
@@ -168,7 +292,7 @@ public partial class MainWindow : Window
         trayIcon?.Dispose();
     }
 
-    private void ShowFromTray()
+    internal void ShowFromTray()
     {
         if (exitRequested)
         {

@@ -32,6 +32,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Resource Include="Assets\Wallpaper.jpg" />
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <Compile Remove="tests\**\*.cs" />
     <EmbeddedResource Remove="tests\**\*" />

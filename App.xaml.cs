@@ -5,6 +5,9 @@ namespace CodexChannelLauncher;
 
 public partial class App : Application
 {
+    private EventWaitHandle? restoreRequest;
+    private RegisteredWaitHandle? restoreListener;
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         var diagnosticPath = Path.Combine(
@@ -63,12 +66,30 @@ public partial class App : Application
                 return;
             }
 
-            string? previewOutput = null;
-            TryReadOutputArgument(e.Args, "--render-preview", out previewOutput);
+            if (!TryReadOutputArgument(e.Args, "--render-preview", out var previewOutput))
+            {
+                restoreRequest = new EventWaitHandle(false, EventResetMode.AutoReset,
+                    "CodexChannelLauncher.Restore", new NamedWaitHandleOptions
+                    {
+                        CurrentUserOnly = true,
+                        CurrentSessionOnly = true
+                    }, out var firstInstance);
+                if (!firstInstance)
+                {
+                    restoreRequest.Set();
+                    Shutdown();
+                    return;
+                }
+            }
 
             var window = new MainWindow(coordinator, previewOutput);
             MainWindow = window;
             window.Show();
+            if (restoreRequest is not null)
+            {
+                restoreListener = ThreadPool.RegisterWaitForSingleObject(restoreRequest,
+                    (_, _) => Dispatcher.BeginInvoke(window.ShowFromTray), null, Timeout.Infinite, false);
+            }
         }
         catch (Exception exception)
         {
@@ -99,6 +120,13 @@ public partial class App : Application
                 MessageBoxImage.Error);
             Shutdown(1);
         }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        restoreListener?.Unregister(null);
+        restoreRequest?.Dispose();
+        base.OnExit(e);
     }
 
     private static void TryDeleteFile(string path)

@@ -23,7 +23,7 @@
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
-        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#EBFFFFFF" />
         <SolidColorBrush x:Key="WarningBrush" Color="#90520A" />
 
         <Style x:Key="EyebrowText" TargetType="TextBlock">
@@ -62,13 +62,15 @@
         <Grid x:Name="RootContent" ClipToBounds="True" Opacity="0"
               Background="{StaticResource WindowBackgroundBrush}">
 
+            <Image x:Name="Wallpaper" Stretch="UniformToFill" IsHitTestVisible="False"
+                   RenderOptions.BitmapScalingMode="HighQuality"/>
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="58" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Background="White" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
+                <Border Grid.Row="0" Background="{StaticResource CardSurfaceBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
                     <Grid Margin="20,0,14,0" Background="Transparent">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -114,17 +116,30 @@
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <DockPanel Margin="0,0,0,22">
+                    <Border Margin="0,0,0,16" Padding="18,10" CornerRadius="12" Background="{StaticResource CardSurfaceBrush}">
+                    <DockPanel>
                         <Button DockPanel.Dock="Right" x:Name="NewProfileButton" Style="{StaticResource PrimaryButton}" Height="40"
                                 Content="＋  新建环境" Click="NewProfileButton_Click"/>
                         <Button DockPanel.Dock="Right" x:Name="RefreshButton" Style="{StaticResource SecondaryButton}" Height="40"
                                 Content="刷新" Margin="0,0,12,0" Click="RefreshButton_Click"/>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Height="40"
+                                Content="背景 ▾" Margin="0,0,12,0" Click="BackgroundMenu_Click">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="更换背景…" Click="ChooseWallpaper_Click"/>
+                                    <MenuItem Header="恢复默认背景" Click="ResetWallpaper_Click"/>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <Button DockPanel.Dock="Right" x:Name="UsageButton" Style="{StaticResource SecondaryButton}"
+                                Height="40" Content="一键查额度" Margin="0,0,12,0" Click="QueryUsage_Click"/>
                         <StackPanel>
                             <TextBlock Text="工作环境" FontWeight="SemiBold" FontSize="24"/>
                             <TextBlock x:Name="IsolationStateText" Text="正在读取环境…" FontSize="13" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                     </DockPanel>
-                    <Border Grid.Row="1" Background="White" BorderThickness="1,1,1,0" BorderBrush="{StaticResource StrokeBrush}" CornerRadius="12,12,0,0" Padding="20,15">
+                    </Border>
+                    <Border Grid.Row="1" Background="{StaticResource CardSurfaceBrush}" BorderThickness="1,1,1,0" BorderBrush="{StaticResource StrokeBrush}" CornerRadius="12,12,0,0" Padding="20,15">
                         <DockPanel>
                             <CheckBox x:Name="ParallelToggle" DockPanel.Dock="Right" Style="{StaticResource SwitchStyle}" IsChecked="False"
                                       Checked="ParallelToggle_Changed" Unchecked="ParallelToggle_Changed" Margin="14,0,0,0"/>
@@ -139,7 +154,7 @@
                             </Grid>
                         </DockPanel>
                     </Border>
-                    <Border Grid.Row="2" Background="White" BorderThickness="1" BorderBrush="{StaticResource StrokeBrush}" CornerRadius="0,0,12,12">
+                    <Border Grid.Row="2" Background="#38FFFFFF" BorderThickness="1" BorderBrush="{StaticResource StrokeBrush}" CornerRadius="0,0,12,12">
                         <DockPanel>
                             <Border DockPanel.Dock="Top" Background="#F8FAFD" Padding="20,12" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
                                 <Grid>
@@ -159,7 +174,7 @@
                                                 <Border Padding="20,18" BorderBrush="#E7EDF5" BorderThickness="0,0,0,1">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
-                                                            <Setter Property="Background" Value="White"/>
+                                                            <Setter Property="Background" Value="#DEFFFFFF"/>
                                                             <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#F7FAFF"/></Trigger></Style.Triggers>
                                                         </Style>
                                                     </Border.Style>
@@ -193,7 +208,7 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                    <StackPanel x:Name="EmptyPanel" Visibility="Collapsed" Margin="0,32">
+                                    <StackPanel x:Name="EmptyPanel" Visibility="Collapsed" Background="{StaticResource CardSurfaceBrush}" Margin="0,12">
                                         <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" FontSize="15" FontWeight="SemiBold"/>
                                         <TextBlock x:Name="EmptyDetail" HorizontalAlignment="Center" Margin="0,7,0,15" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"/>
                                         <Button x:Name="EmptyAction" Style="{StaticResource SecondaryButton}" Height="36" HorizontalAlignment="Center" Click="EmptyAction_Click"/>
@@ -202,10 +217,12 @@
                             </ScrollViewer>
                         </DockPanel>
                     </Border>
-                    <DockPanel Grid.Row="3" Margin="2,16,2,0">
+                    <Border Grid.Row="3" Margin="0,12,0,0" Padding="16,7" CornerRadius="9" Background="{StaticResource CardSurfaceBrush}">
+                    <DockPanel>
                         <TextBlock x:Name="PackageVersionText" DockPanel.Dock="Right" Foreground="{StaticResource TextMutedBrush}"/>
                         <TextBlock x:Name="RowSummary" Foreground="{StaticResource TextMutedBrush}"/>
                     </DockPanel>
+                    </Border>
                 </Grid>
 
                 <Border x:Name="ToastHost"
@@ -233,6 +250,27 @@
                                    Margin="10,0,0,0" />
                     </StackPanel>
                 </Border>
+
+                <Grid x:Name="UsageOverlay" Grid.RowSpan="2" Panel.ZIndex="50"
+                      Visibility="Collapsed" Background="#54182B48">
+                    <Border Width="720" Margin="0,30" Padding="24,20" CornerRadius="16" Background="White">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                                <TextBlock Text="账号额度与用量" FontSize="21" FontWeight="SemiBold"/>
+                                <TextBlock Margin="0,6,0,0" Foreground="{StaticResource TextMutedBrush}"
+                                           Text="按环境展示账号数据，重置时间为本机时间。同一账号在不同环境中的用量会重复。"/>
+                            </StackPanel>
+                            <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
+                                        Content="关闭" Click="CloseUsage_Click" Height="36"/>
+                                <TextBlock x:Name="UsageStatus" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}"/>
+                            </DockPanel>
+                            <ScrollViewer x:Name="UsageScroll" VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="UsageCards"/>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                </Grid>
 
                 <Grid x:Name="DialogOverlay"
                       Grid.RowSpan="2"
