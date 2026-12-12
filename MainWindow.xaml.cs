@@ -269,6 +269,7 @@ public partial class MainWindow : Window
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
+        if (dialogCompletion is not null) CompleteDialog(false);
         CloseUsage();
         if (exitRequested || previewOutput is not null)
         {
@@ -341,16 +342,11 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("环境标识无效，请刷新。");
             var target = await Task.Run(() => coordinator.FindCloseTarget(id));
             if (target is null) throw new InvalidOperationException("环境已退出或无法核实进程归属。");
-            var label = $"“{card.Title}”（PID {target.ProcessId}）";
-            if (MessageBox.Show(this, $"关闭{label}？\n此环境正在执行的任务可能中断，请先保存工作。",
-                "关闭环境", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
-                return;
+            if (!await ShowCloseDialogAsync(card.Title, target.ProcessId, false)) return;
 
             if (!await Task.Run(() => coordinator.CloseEnvironmentAsync(id, target, false)))
             {
-                if (MessageBox.Show(this, $"{label}仍在运行。强制退出可能丢失未保存的内容。\n是否强制退出？",
-                    "强制退出环境", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
-                    return;
+                if (!await ShowCloseDialogAsync(card.Title, target.ProcessId, true)) return;
                 if (!await Task.Run(() => coordinator.CloseEnvironmentAsync(id, target, true)))
                     throw new InvalidOperationException("未能确认进程退出，请刷新状态。");
             }
@@ -668,14 +664,56 @@ public partial class MainWindow : Window
 
     private Task<bool> ShowParallelDialogAsync(string targetName)
     {
-        dialogCompletion?.TrySetResult(false);
-        dialogCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        DialogTarget.Visibility = Visibility.Collapsed;
+        ParallelHint.Visibility = Visibility.Visible;
+        DialogIconTile.Background = Brush("#EAF2FF");
+        DialogIcon.Stroke = Brush("#2259CF");
+        DialogIcon.Data = Geometry.Parse("M4,5 H13 V14 H4 Z M11,17 V19 H20 V10 H16");
+        DialogCancel.Content = "保持单开";
+        DialogConfirm.Content = "并行启动";
+        DialogConfirm.Background = Brush("#2259CF");
         DialogTitleText.Text = $"启动 {targetName} 需要并行模式";
         DialogBodyText.Text = "已有其他 Codex 实例正在运行。并行模式不会关闭或复用现有窗口；各隔离空间仍使用独立账号与数据目录。";
+        return ShowConfirmationAsync();
+    }
+
+    private Task<bool> ShowCloseDialogAsync(string name, int pid, bool force)
+    {
+        if (!IsVisible || exitRequested) return Task.FromResult(false);
+        ParallelHint.Visibility = Visibility.Collapsed;
+        DialogTarget.Visibility = Visibility.Visible;
+        DialogName.Text = name;
+        DialogName.ToolTip = name;
+        DialogPid.Text = $"PID {pid}";
+        DialogIconTile.Background = Brush(force ? "#FEE8E8" : "#FFF2E2");
+        DialogIcon.Stroke = Brush(force ? "#BC303A" : "#B45309");
+        DialogIcon.Data = Geometry.Parse("M12,3 V11 M7,6 A8.5,8.5 0 1 0 17,6");
+        DialogTitleText.Text = force ? "强制退出此环境？" : "关闭此环境？";
+        DialogBodyText.Text = force ? "此环境仍在运行。强制退出会中断任务，未保存的内容可能丢失。"
+            : "正在执行的任务可能中断，请先保存工作。其他环境将继续运行。";
+        DialogCancel.Content = "取消";
+        DialogConfirm.Content = force ? "强制退出" : "关闭环境";
+        DialogConfirm.Background = Brush(force ? "#BC303A" : "#2259CF");
+        return ShowConfirmationAsync();
+    }
+
+    private Task<bool> ShowConfirmationAsync()
+    {
+        dialogCompletion?.TrySetResult(false);
+        dialogCompletion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        WorkspaceContent.IsEnabled = false;
         DialogOverlay.Visibility = Visibility.Visible;
+        DialogCancel.Focus();
         DialogOverlay.Opacity = 0;
         DialogOverlay.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
         return dialogCompletion.Task;
+    }
+
+    private void DialogOverlay_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Escape) return;
+        e.Handled = true;
+        CompleteDialog(false);
     }
 
     private void DialogCancelButton_Click(object sender, RoutedEventArgs e) => CompleteDialog(false);
@@ -685,6 +723,7 @@ public partial class MainWindow : Window
     private void CompleteDialog(bool result)
     {
         DialogOverlay.Visibility = Visibility.Collapsed;
+        WorkspaceContent.IsEnabled = true;
         dialogCompletion?.TrySetResult(result);
         dialogCompletion = null;
     }
