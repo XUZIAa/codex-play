@@ -202,6 +202,39 @@ public static class ProcessInventory
         profileId.All(character =>
             char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
 
+    internal static ChatGptProcessSnapshot? FindCloseTarget(LauncherPaths paths, string? profileId, string? installLocation)
+    {
+        var matches = ClassifyChatGptRoots(paths).Where(item => profileId is null
+            ? !item.IsRuntimeCache && installLocation is not null &&
+              string.Equals(Path.GetDirectoryName(item.Process.ExecutablePath),
+                  Path.Combine(installLocation, "app"), StringComparison.OrdinalIgnoreCase)
+            : item.IsRuntimeCache && string.Equals(item.ProfileId, profileId, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (matches.Length > 1)
+            throw new InvalidOperationException("检测到多个匹配进程，无法安全关闭。");
+        return matches.SingleOrDefault()?.Process;
+    }
+
+    internal static async Task<bool> CloseDesktopAsync(ChatGptProcessSnapshot target, bool force)
+    {
+        using var current = Process.GetCurrentProcess();
+        using var process = Process.GetProcessById(target.ProcessId);
+        _ = process.SafeHandle;
+        if (process.HasExited) return true;
+        if (process.SessionId != current.SessionId ||
+            process.StartTime.ToUniversalTime() != target.StartedAtUtc ||
+            !string.Equals(process.MainModule?.FileName, target.ExecutablePath, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("进程身份已变化，已取消关闭。");
+
+        if (force) process.Kill();
+        else if (!process.CloseMainWindow()) return process.HasExited;
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        try { await process.WaitForExitAsync(timeout.Token); }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested) { return process.HasExited; }
+        return true;
+    }
+
     public static bool TryFocus(ProcessMarker? marker)
     {
         if (!IsAlive(marker))

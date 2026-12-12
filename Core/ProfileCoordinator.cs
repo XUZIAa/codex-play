@@ -272,6 +272,28 @@ public sealed class ProfileCoordinator
             unresolvedManagedProcesses.Length > 0);
     }
 
+    internal ChatGptProcessSnapshot? FindCloseTarget(string? profileId)
+    {
+        if (profileId is null)
+            return ProcessInventory.FindCloseTarget(Paths, null, packageLocator.LocateFromPackageRegistration().InstallLocation);
+        if (string.IsNullOrWhiteSpace(profileId)) throw new InvalidOperationException("环境标识无效。");
+        return ProcessInventory.FindCloseTarget(Paths, ResolveRegistration(profileId).ProfileId, null);
+    }
+
+    internal async Task<bool> CloseEnvironmentAsync(string? profileId, ChatGptProcessSnapshot expected, bool force)
+    {
+        await launchGate.WaitAsync();
+        try
+        {
+            using var gate = await LauncherOperationGate.AcquireAsync(Paths, CancellationToken.None);
+            var target = FindCloseTarget(profileId);
+            if (target is null) throw new InvalidOperationException("进程已退出或无法核实归属，请刷新状态。");
+            if (target != expected) throw new InvalidOperationException("环境进程已变化，请重新确认。");
+            return await ProcessInventory.CloseDesktopAsync(target, force);
+        }
+        finally { launchGate.Release(); }
+    }
+
     public Task<LaunchOutcome> LaunchAsync(
         ChannelKind channel,
         bool allowParallel,

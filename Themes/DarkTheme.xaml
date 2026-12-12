@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
-    <FontFamily x:Key="TextFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont">SimSun</FontFamily>
+    <FontFamily x:Key="TextFont">SimSun</FontFamily>
 
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#172B46" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#435572" />
@@ -693,5 +693,12 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+    <Style x:Key="CloseEnvironmentButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+        <Setter Property="Height" Value="36"/>
+        <Setter Property="Margin" Value="8,0,0,0"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="Foreground" Value="#AE3039"/>
+        <Setter Property="BorderBrush" Value="#EABCC0"/>
     </Style>
 </ResourceDictionary>

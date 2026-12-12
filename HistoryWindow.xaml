@@ -1,4 +1,4 @@
-<Window x:Class="CodexChannelLauncher.HistoryWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Window xml:lang="zh-CN" FontFamily="{StaticResource TextFont}" x:Class="CodexChannelLauncher.HistoryWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="本地历史" Width="950" Height="640" MinWidth="700" MinHeight="480" WindowStartupLocation="CenterOwner" Background="#FFFFFF" Foreground="#172B46">
  <DockPanel Margin="24">
   <StackPanel DockPanel.Dock="Top">

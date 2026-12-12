@@ -16,6 +16,7 @@ public sealed class ProfileCardViewModel
     public string? ProfileId { get; init; }
 
     public required bool IsPersonal { get; init; }
+    public required bool IsRunning { get; init; }
 
     public required string Eyebrow { get; init; }
 
@@ -329,6 +330,40 @@ public partial class MainWindow : Window
         trayIcon?.Dispose();
     }
 
+    private async void CloseEnvironment_Click(object sender, RoutedEventArgs e)
+    {
+        if (isBusy || (sender as FrameworkElement)?.DataContext is not ProfileCardViewModel { IsRunning: true } card)
+            return;
+        SetBusy(true, null);
+        try
+        {
+            var id = card.IsPersonal ? null : card.ProfileId ??
+                throw new InvalidOperationException("环境标识无效，请刷新。");
+            var target = await Task.Run(() => coordinator.FindCloseTarget(id));
+            if (target is null) throw new InvalidOperationException("环境已退出或无法核实进程归属。");
+            var label = $"“{card.Title}”（PID {target.ProcessId}）";
+            if (MessageBox.Show(this, $"关闭{label}？\n此环境正在执行的任务可能中断，请先保存工作。",
+                "关闭环境", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return;
+
+            if (!await Task.Run(() => coordinator.CloseEnvironmentAsync(id, target, false)))
+            {
+                if (MessageBox.Show(this, $"{label}仍在运行。强制退出可能丢失未保存的内容。\n是否强制退出？",
+                    "强制退出环境", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                    return;
+                if (!await Task.Run(() => coordinator.CloseEnvironmentAsync(id, target, true)))
+                    throw new InvalidOperationException("未能确认进程退出，请刷新状态。");
+            }
+            ShowToast($"{card.Title} 已关闭", false);
+        }
+        catch (Exception ex) { ShowToast(ex.Message, true); }
+        finally
+        {
+            SetBusy(false, null);
+            await RefreshStatusAsync(false);
+        }
+    }
+
     private async void ProfileLaunchButton_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not ProfileCardViewModel card)
@@ -519,6 +554,7 @@ public partial class MainWindow : Window
         {
             IdentityKey = PersonalIdentity,
             IsPersonal = true,
+            IsRunning = running,
             Eyebrow = "默认 · ChatGPT",
             Title = "个人空间",
             Description = "主账号与默认 Codex Home；多开器不会改写这里的认证或配置。",
@@ -566,6 +602,7 @@ public partial class MainWindow : Window
             IdentityKey = registration.ProfileId,
             ProfileId = registration.ProfileId,
             IsPersonal = false,
+            IsRunning = running,
             Eyebrow = chat ? "隔离 · ChatGPT" : $"隔离 · {authLabel}",
             Title = registration.DisplayName,
             Description = "账号、配置、任务、插件与界面数据均存放在独立目录。",

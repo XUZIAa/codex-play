@@ -1,4 +1,4 @@
-<Window Foreground="#172B46" x:Class="CodexChannelLauncher.MainWindow"
+<Window xml:lang="zh-CN" FontFamily="{StaticResource TextFont}" Foreground="#172B46" x:Class="CodexChannelLauncher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
@@ -125,7 +125,7 @@
                         <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Height="40"
                                 Content="背景 ▾" Margin="0,0,12,0" Click="BackgroundMenu_Click">
                             <Button.ContextMenu>
-                                <ContextMenu>
+                                <ContextMenu FontFamily="{StaticResource TextFont}">
                                     <MenuItem Header="更换背景…" Click="ChooseWallpaper_Click"/>
                                     <MenuItem Header="恢复默认背景" Click="ResetWallpaper_Click"/>
                                 </ContextMenu>
@@ -158,7 +158,7 @@
                         <DockPanel>
                             <Border DockPanel.Dock="Top" Background="#F8FAFD" Padding="20,12" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
                                 <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="116"/><ColumnDefinition Width="276"/></Grid.ColumnDefinitions>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="128"/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
                                     <TextBlock Text="环境名称" Style="{StaticResource MetricCaption}"/>
                                     <TextBlock Grid.Column="1" Text="账号备注" Style="{StaticResource MetricCaption}"/>
                                     <TextBlock Grid.Column="2" Text="规则来源" Style="{StaticResource MetricCaption}"/>
@@ -179,7 +179,7 @@
                                                         </Style>
                                                     </Border.Style>
                                                     <Grid>
-                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="116"/><ColumnDefinition Width="276"/></Grid.ColumnDefinitions>
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="128"/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
                                                         <DockPanel Margin="0,0,12,0">
                                                             <Border Width="40" Height="40" Background="{Binding AccentSoftBrush}" CornerRadius="10" Margin="0,0,12,0">
                                                                 <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding AccentBrush}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -202,6 +202,9 @@
                                                             <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="11,0" Content="设置" Visibility="{Binding SettingsVisibility}" Click="ProfileSettingsButton_Click"/>
                                                             <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="11,0" Margin="8,0" Content="环境与规则" Visibility="{Binding SettingsVisibility}" Click="Environment_Click"/>
                                                             <Button Style="{StaticResource PrimaryButton}" Height="36" Width="104" Padding="4,0" FontSize="13" Content="{Binding ActionText}" Click="ProfileLaunchButton_Click"/>
+                                                            <Button Style="{StaticResource CloseEnvironmentButton}" Content="关闭"
+                                                                    IsEnabled="{Binding IsRunning}" Click="CloseEnvironment_Click"
+                                                                    ToolTip="关闭这个环境的 Codex 进程"/>
                                                         </StackPanel>
                                                     </Grid>
                                                 </Border>

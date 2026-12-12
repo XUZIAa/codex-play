@@ -1,4 +1,4 @@
-<Window Foreground="#172B46" x:Class="CodexChannelLauncher.ConfigurationCenterWindow"
+<Window xml:lang="zh-CN" FontFamily="{StaticResource TextFont}" Foreground="#172B46" x:Class="CodexChannelLauncher.ConfigurationCenterWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
@@ -208,7 +208,7 @@
                                    FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"
                                    TextTrimming="CharacterEllipsis" />
                         <TextBlock x:Name="ProfilePathText" Text="%LOCALAPPDATA%\CodexChannelLauncher"
-                                   FontFamily="Cascadia Mono, Consolas" FontSize="10"
+                                   FontFamily="{StaticResource TextFont}" FontSize="10"
                                    Foreground="{StaticResource TextSecondaryBrush}" Margin="0,3,0,0"
                                    TextTrimming="CharacterEllipsis"
                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
@@ -374,7 +374,7 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel>
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding FileName}" FontFamily="Cascadia Mono, Consolas"
+                                                <TextBlock Text="{Binding FileName}" FontFamily="{StaticResource TextFont}"
                                                            FontWeight="SemiBold" FontSize="12.5"
                                                            TextTrimming="CharacterEllipsis" ToolTip="{Binding FileName}" />
                                                 <TextBlock Text="{Binding PriorityText}" Foreground="{StaticResource AccentBrush}"
