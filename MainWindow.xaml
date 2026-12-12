@@ -1,0 +1,303 @@
+<Window Foreground="#172B46" x:Class="CodexChannelLauncher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="Codex 多开器"
+        Width="1180"
+        Height="610"
+        MinWidth="1040"
+        MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        Background="Transparent"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        SourceInitialized="Window_SourceInitialized">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="58"
+                            ResizeBorderThickness="6"
+                            GlassFrameThickness="0"
+                            CornerRadius="9"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="WarningBrush" Color="#90520A" />
+
+        <Style x:Key="EyebrowText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+
+        <Style x:Key="MetricCaption" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style x:Key="MetricValue" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,12,0" /><Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+
+        <Style x:Key="StatusPill" TargetType="Border">
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Background" Value="{StaticResource Surface2Brush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+    </Window.Resources>
+
+    <Border CornerRadius="9"
+            BorderBrush="{StaticResource StrokeBrush}"
+            BorderThickness="1"
+            Background="{StaticResource WindowBackgroundBrush}">
+        <Grid x:Name="RootContent" ClipToBounds="True" Opacity="0"
+              Background="{StaticResource WindowBackgroundBrush}">
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="58" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Background="White" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
+                    <Grid Margin="20,0,14,0" Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Width="28"
+                                Height="28"
+                                CornerRadius="9"
+                                VerticalAlignment="Center"
+                                Background="{StaticResource OrangeSoftBrush}"
+                                BorderBrush="{StaticResource AccentBrush}"
+                                BorderThickness="1">
+                            <TextBlock Text="✦"
+                                       FontSize="14"
+                                       Foreground="{StaticResource AccentBrightBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="11,0,0,0">
+                            <TextBlock Text="Codex 多开器"
+                                       FontFamily="{StaticResource DisplayFont}"
+                                       FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2"
+                                    Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Button Style="{StaticResource WindowButton}" Content="—" Click="MinimizeButton_Click" />
+                            <Button Style="{StaticResource WindowButton}" Content="×" Click="CloseButton_Click" Margin="5,0,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Row="1" Margin="32,24,32,22">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,22">
+                        <Button DockPanel.Dock="Right" x:Name="NewProfileButton" Style="{StaticResource PrimaryButton}" Height="40"
+                                Content="＋  新建环境" Click="NewProfileButton_Click"/>
+                        <Button DockPanel.Dock="Right" x:Name="RefreshButton" Style="{StaticResource SecondaryButton}" Height="40"
+                                Content="刷新" Margin="0,0,12,0" Click="RefreshButton_Click"/>
+                        <StackPanel>
+                            <TextBlock Text="工作环境" FontWeight="SemiBold" FontSize="24"/>
+                            <TextBlock x:Name="IsolationStateText" Text="正在读取环境…" FontSize="13" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border Grid.Row="1" Background="White" BorderThickness="1,1,1,0" BorderBrush="{StaticResource StrokeBrush}" CornerRadius="12,12,0,0" Padding="20,15">
+                        <DockPanel>
+                            <CheckBox x:Name="ParallelToggle" DockPanel.Dock="Right" Style="{StaticResource SwitchStyle}" IsChecked="False"
+                                      Checked="ParallelToggle_Changed" Unchecked="ParallelToggle_Changed" Margin="14,0,0,0"/>
+                            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <TextBlock Text="允许多开" FontWeight="SemiBold" HorizontalAlignment="Right" FontSize="13"/>
+                                <TextBlock x:Name="ParallelSummaryText" Text="单开 · 保留正在运行的实例" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                            <Grid Width="310" HorizontalAlignment="Left">
+                                <TextBox x:Name="SearchBox" Style="{StaticResource InputTextBox}" Padding="38,0,12,0" TextChanged="SearchChanged"/>
+                                <Path Margin="13,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Stroke="#62728A" StrokeThickness="1.6" Data="M 12,12 L 17,17 M 14,8 A 6,6 0 1 1 2,8 A 6,6 0 1 1 14,8" IsHitTestVisible="False"/>
+                                <TextBlock x:Name="SearchHint" Text="搜索环境、账号备注或规则" Margin="38,0,0,0" Foreground="#65768D" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Row="2" Background="White" BorderThickness="1" BorderBrush="{StaticResource StrokeBrush}" CornerRadius="0,0,12,12">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Background="#F8FAFD" Padding="20,12" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="116"/><ColumnDefinition Width="276"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="环境名称" Style="{StaticResource MetricCaption}"/>
+                                    <TextBlock Grid.Column="1" Text="账号备注" Style="{StaticResource MetricCaption}"/>
+                                    <TextBlock Grid.Column="2" Text="规则来源" Style="{StaticResource MetricCaption}"/>
+                                    <TextBlock Grid.Column="3" Text="状态" Style="{StaticResource MetricCaption}"/>
+                                    <TextBlock Grid.Column="4" Text="操作" HorizontalAlignment="Right" Style="{StaticResource MetricCaption}"/>
+                                </Grid>
+                            </Border>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel>
+                                    <ItemsControl x:Name="ProfileCards">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Padding="20,18" BorderBrush="#E7EDF5" BorderThickness="0,0,0,1">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="White"/>
+                                                            <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#F7FAFF"/></Trigger></Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="116"/><ColumnDefinition Width="276"/></Grid.ColumnDefinitions>
+                                                        <DockPanel Margin="0,0,12,0">
+                                                            <Border Width="40" Height="40" Background="{Binding AccentSoftBrush}" CornerRadius="10" Margin="0,0,12,0">
+                                                                <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding AccentBrush}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Title}" ToolTip="{Binding Description}" TextTrimming="CharacterEllipsis" FontSize="15" FontWeight="SemiBold"/>
+                                                                <TextBlock Text="{Binding Eyebrow}" TextTrimming="CharacterEllipsis" FontSize="12" Margin="0,3,0,0" Foreground="{StaticResource TextMutedBrush}"/>
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                        <TextBlock Grid.Column="1" Text="{Binding SecondaryValue}" ToolTip="{Binding SecondaryValue}" Style="{StaticResource MetricValue}"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding TertiaryValue}" ToolTip="{Binding TertiaryValue}" Style="{StaticResource MetricValue}"/>
+                                                        <Border Grid.Column="3" Style="{StaticResource StatusPill}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                                Background="{Binding StatusBackgroundBrush}" BorderBrush="{Binding StatusBorderBrush}">
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <Ellipse Width="6" Height="6" Fill="{Binding StatusBrush}" Margin="0,0,6,0"/>
+                                                                <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{Binding StatusBrush}"/>
+                                                            </StackPanel>
+                                                        </Border>
+                                                        <StackPanel Grid.Column="4" HorizontalAlignment="Right" Orientation="Horizontal">
+                                                            <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="11,0" Content="设置" Visibility="{Binding SettingsVisibility}" Click="ProfileSettingsButton_Click"/>
+                                                            <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="11,0" Margin="8,0" Content="环境与规则" Visibility="{Binding SettingsVisibility}" Click="Environment_Click"/>
+                                                            <Button Style="{StaticResource PrimaryButton}" Height="36" Width="104" Padding="4,0" FontSize="13" Content="{Binding ActionText}" Click="ProfileLaunchButton_Click"/>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel x:Name="EmptyPanel" Visibility="Collapsed" Margin="0,32">
+                                        <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" FontSize="15" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="EmptyDetail" HorizontalAlignment="Center" Margin="0,7,0,15" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                        <Button x:Name="EmptyAction" Style="{StaticResource SecondaryButton}" Height="36" HorizontalAlignment="Center" Click="EmptyAction_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                    <DockPanel Grid.Row="3" Margin="2,16,2,0">
+                        <TextBlock x:Name="PackageVersionText" DockPanel.Dock="Right" Foreground="{StaticResource TextMutedBrush}"/>
+                        <TextBlock x:Name="RowSummary" Foreground="{StaticResource TextMutedBrush}"/>
+                    </DockPanel>
+                </Grid>
+
+                <Border x:Name="ToastHost"
+                        Grid.Row="1"
+                        Panel.ZIndex="40"
+                        Visibility="Collapsed"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Bottom"
+                        Margin="0,0,0,24"
+                        Padding="16,11"
+                        CornerRadius="9"
+                        Background="{StaticResource Surface2Brush}"
+                        BorderBrush="{StaticResource StrokeBrush}"
+                        BorderThickness="1">
+                    <Border.Effect>
+                        <DropShadowEffect Color="#000000" BlurRadius="18" ShadowDepth="5" Opacity="0.12" />
+                    </Border.Effect>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="ToastDot" Width="7" Height="7" Fill="#067357" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ToastText"
+                                   Text="状态已刷新"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Margin="10,0,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Grid x:Name="DialogOverlay"
+                      Grid.RowSpan="2"
+                      Panel.ZIndex="60"
+                      Visibility="Collapsed"
+                      Background="#54182B48">
+                    <Border Width="440"
+                            Padding="28"
+                            CornerRadius="9"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Background="{StaticResource Surface1Brush}"
+                            BorderBrush="{StaticResource StrokeBrush}"
+                            BorderThickness="1">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#000000" BlurRadius="35" ShadowDepth="10" Opacity="0.12" />
+                        </Border.Effect>
+                        <StackPanel>
+                            <Border Width="44" Height="44" CornerRadius="9" Background="{StaticResource OrangeSoftBrush}" HorizontalAlignment="Left">
+                                <TextBlock Text="Ⅱ"
+                                           Foreground="{StaticResource AccentBrightBrush}"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock x:Name="DialogTitleText"
+                                       Text="另一实例正在运行"
+                                       FontFamily="{StaticResource DisplayFont}"
+                                       FontSize="21"
+                                       FontWeight="SemiBold"
+                                       Margin="0,18,0,0" />
+                            <TextBlock x:Name="DialogBodyText"
+                                       Text="安全模式不会自动关闭任何 Codex 窗口。"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       LineHeight="19"
+                                       Margin="0,10,0,0" />
+                            <Border CornerRadius="13" Background="{StaticResource Surface2Brush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" Padding="13,10" Margin="0,18,0,0">
+                                <TextBlock Text="并行时账号与本地状态隔离，但工作目录、Chrome 和 Unity 等外部资源仍然共享。"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           FontSize="11"
+                                           TextWrapping="Wrap"
+                                           LineHeight="17" />
+                            </Border>
+                            <Grid Margin="0,24,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Style="{StaticResource SecondaryButton}"
+                                        Content="保持安全模式"
+                                        Click="DialogCancelButton_Click" />
+                                <Button Grid.Column="2"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Height="42"
+                                        Content="并行并启动"
+                                        Click="DialogConfirmButton_Click" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

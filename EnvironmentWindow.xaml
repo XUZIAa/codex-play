@@ -1,0 +1,49 @@
+<Window x:Class="CodexChannelLauncher.EnvironmentWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="环境与规则" Width="960" Height="700" MinWidth="840" MinHeight="600" WindowStartupLocation="CenterOwner" Background="#FFFFFF" Foreground="#172B46">
+ <DockPanel Margin="24">
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+   <Button DockPanel.Dock="Right" Content="查看历史" Click="History" Style="{StaticResource SecondaryButton}"/>
+   <Button DockPanel.Dock="Right" Margin="0,0,10,0" Content="打开 Codex 换号" Click="Login" Style="{StaticResource SecondaryButton}" ToolTip="打开当前环境后，在 Codex 账号菜单内切换登录"/>
+   <TextBlock x:Name="Heading" FontSize="22" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+  </DockPanel>
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+   <Button DockPanel.Dock="Right" Content="保存环境" Style="{StaticResource PrimaryButton}" Click="Save"/>
+   <Button DockPanel.Dock="Right" Content="合并预览" Style="{StaticResource SecondaryButton}" Click="PreviewRules" Margin="0,0,10,0"/>
+   <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#90520A"/>
+  </DockPanel>
+  <Grid>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="340"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="0,0,8,0">
+     <TextBlock Text="账号备注" Margin="0,0,0,6"/>
+     <TextBox x:Name="LabelBox" MaxLength="64" Style="{StaticResource InputTextBox}"/>
+     <TextBlock Text="仅用于区分环境。实际登录账号以 Codex 为准。" Foreground="#435572" TextWrapping="Wrap" Margin="0,6,0,16"/>
+     <TextBlock Text="全局规则来源" Margin="0,0,0,6"/>
+     <ComboBox x:Name="Mode" Style="{StaticResource InputComboBox}" SelectionChanged="ModeChanged">
+      <ComboBoxItem Content="手动管理 · 保留现有规则"/>
+      <ComboBoxItem Content="不设置 · 移除启动器生成的规则"/>
+      <ComboBoxItem Content="直接编写"/>
+      <ComboBoxItem Content="Markdown 文件"/>
+      <ComboBoxItem Content="规则库目录 · 递归读取所有 .md"/>
+      <ComboBoxItem Content="引用共享模板"/>
+     </ComboBox>
+     <StackPanel x:Name="SourcePanel" Margin="0,10,0,0">
+      <TextBox x:Name="Source" Style="{StaticResource InputTextBox}" Height="120" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Stretch"/>
+      <Button x:Name="Browse" Style="{StaticResource SecondaryButton}" Content="选择路径…" Click="Choose" Margin="0,6,0,0"/>
+      <TextBlock Text="另存为共享模板（可留空）" Margin="0,14,0,6"/>
+      <TextBox x:Name="TemplateName" Style="{StaticResource InputTextBox}" MaxLength="60"/>
+     </StackPanel>
+     <StackPanel x:Name="TemplatePanel" Margin="0,10,0,0">
+      <ComboBox x:Name="Templates" Style="{StaticResource InputComboBox}" DisplayMemberPath="Value.Name" SelectedValuePath="Key"/>
+      <Button Style="{StaticResource SecondaryButton}" Content="删除未引用模板" Click="RemoveTemplate" Margin="0,8,0,0"/>
+     </StackPanel>
+     <TextBlock Margin="0,18,0,0" Foreground="#435572" TextWrapping="Wrap" Text="启动前按路径排序重新读取规则。跳过 .git 和 _ignored-docs。仅管理当前环境的 AGENTS.override.md，原有 AGENTS.md 和项目规则仍可能生效。"/>
+    </StackPanel>
+   </ScrollViewer>
+   <DockPanel Grid.Column="2">
+    <TextBlock DockPanel.Dock="Top" Text="规则预览" Margin="0,0,0,8" FontWeight="SemiBold"/>
+    <TextBox x:Name="Output" Height="Auto" Padding="12" IsReadOnly="True" Style="{StaticResource InputTextBox}" VerticalContentAlignment="Stretch" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
+   </DockPanel>
+  </Grid>
+ </DockPanel>
+</Window>
