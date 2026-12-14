@@ -59,6 +59,7 @@ public sealed class ProfileCardViewModel
     public required bool RequiresConfiguration { get; init; }
 
     public Visibility SettingsVisibility => IsPersonal ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility AccountVisibility { get; init; } = Visibility.Visible;
 }
 
 public partial class MainWindow : Window
@@ -75,6 +76,8 @@ public partial class MainWindow : Window
     private bool isBusy;
     private bool exitRequested;
     private bool persistMode;
+    private AccountVault? accountList;
+    private string accountTarget = "";
     private List<ProfileCardViewModel> environments = [];
     private string? busyIdentity;
 
@@ -329,6 +332,85 @@ public partial class MainWindow : Window
     {
         exitRequested = true;
         trayIcon?.Dispose();
+    }
+
+    private async void SwitchAccount_Click(object sender, RoutedEventArgs e)
+    {
+        if (isBusy || sender is not FrameworkElement { DataContext: ProfileCardViewModel card }) return;
+        if (usageQuery != null) { ShowToast("请先结束额度查询。", true); return; }
+        SetBusy(true, null);
+        var launch = false;
+        try
+        {
+            accountTarget = card.IsPersonal ? AccountVault.Personal : card.ProfileId!;
+            var vault = await Task.Run(coordinator.ListAccounts);
+            if (!IsVisible || exitRequested) return;
+            if (vault.Blocked.TryGetValue(accountTarget, out var reason)) throw new InvalidOperationException(reason);
+            accountList = vault;
+            var current = vault.Accounts.SingleOrDefault(a => a.EnvironmentId == accountTarget);
+            DialogTitleText.Text = "切换账号";
+            DialogCard.Width = 510;
+            DialogIconTile.Background = Brush("#EAF2FF");
+            DialogIcon.Stroke = Brush("#2259CF");
+            DialogIcon.Data = Geometry.Parse("M3,8 H21 L17,4 M21,16 H3 L7,20");
+            ParallelHint.Visibility = Visibility.Collapsed;
+            DialogTarget.Visibility = Visibility.Collapsed;
+            AccountPanel.Visibility = Visibility.Visible;
+            CurrentAccount.Text = $"{card.Title}    ·    {current?.Alias ?? "未登录"}";
+            CurrentAccount.ToolTip = CurrentAccount.Text;
+            foreach (var a in vault.Accounts.Where(x => x != current))
+            {
+                var location = a.EnvironmentId is null ? "账号库" : vault.Names[a.EnvironmentId];
+                AccountChoices.Items.Add(new ComboBoxItem { Content = $"{a.Alias}   ·   {location}", Tag = a.Fingerprint });
+            }
+            if (current != null) AccountChoices.Items.Add(new ComboBoxItem { Content = "存回账号库，留空此环境" });
+            DialogCancel.Content = "取消";
+            DialogConfirm.Background = Brush("#2259CF");
+            LaunchAfterSwitch.IsChecked = false;
+            if (AccountChoices.Items.Count > 0) AccountChoices.SelectedIndex = 0;
+            else
+            {
+                DialogBodyText.Text = "还没有可用账号。先启动一个环境，在官方 Codex 内完成登录，退出后再到这里切换。";
+                LaunchAfterSwitch.Visibility = Visibility.Collapsed;
+                DialogConfirm.Content = "暂无账号";
+                DialogConfirm.IsEnabled = false;
+            }
+            if (!await ShowConfirmationAsync() || AccountChoices.SelectedItem is not ComboBoxItem option) return;
+            var key = option.Tag as string;
+            await Task.Run(() => coordinator.SwitchAccount(vault, key, accountTarget));
+            launch = key != null && LaunchAfterSwitch.IsChecked == true && IsVisible;
+            ShowToast(key == null ? "账号已加密存回本机" : "已切换登录文件，实际登录状态以 Codex 为准", false);
+        }
+        catch (Exception ex) { ShowToast(ex.Message, true); }
+        finally
+        {
+            accountList = null;
+            AccountChoices.Items.Clear();
+            CurrentAccount.Text = "";
+            CurrentAccount.ToolTip = null;
+            AccountPanel.Visibility = Visibility.Collapsed;
+            DialogCard.Width = 418;
+            DialogConfirm.IsEnabled = true;
+            SetBusy(false, null);
+            await RefreshStatusAsync(false);
+        }
+        if (launch) await TryLaunchAsync(card);
+    }
+
+    private void AccountChoiceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (accountList is not { } vault || AccountChoices.SelectedItem is not ComboBoxItem item) return;
+        var account = vault.Accounts.SingleOrDefault(a => a.Fingerprint == item.Tag as string);
+        var source = account?.EnvironmentId;
+        var current = vault.Accounts.SingleOrDefault(a => a.EnvironmentId == accountTarget);
+        DialogConfirm.Content = account == null ? "存回账号库" : "确认切换";
+        LaunchAfterSwitch.Visibility = account == null ? Visibility.Collapsed : Visibility.Visible;
+        var message = source != null ? $"切换后「{vault.Names[source]}」将留空。" : "";
+        if (current != null) message += "当前账号将加密存回本机账号库。";
+        message += "聊天记录和规则保留在各自环境。请先关闭相关 Codex 和命令行会话。";
+        if (accountTarget == AccountVault.Personal || source == AccountVault.Personal)
+            message += "此操作会改变个人空间及共用该登录的客户端。";
+        DialogBodyText.Text = message;
     }
 
     private async void CloseEnvironment_Click(object sender, RoutedEventArgs e)
@@ -596,6 +678,7 @@ public partial class MainWindow : Window
         return new ProfileCardViewModel
         {
             IdentityKey = registration.ProfileId,
+            AccountVisibility = chat ? Visibility.Visible : Visibility.Collapsed,
             ProfileId = registration.ProfileId,
             IsPersonal = false,
             IsRunning = running,

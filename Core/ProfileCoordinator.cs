@@ -75,9 +75,50 @@ public sealed class ProfileCoordinator
 
     public IReadOnlyList<ManagedProfileRegistration> GetProfiles() => profileManager.GetProfiles();
 
+    private void RequireStopped(string id)
+    {
+        var personal = id == AccountVault.Personal;
+        if (personal ? ProcessInventory.IsPersonalRunning(Paths) : IsManagedProfileRunning(id))
+            throw new InvalidOperationException($"请先关闭{(personal ? "个人空间" : ResolveRegistration(id).DisplayName)}的 Codex，再切换账号。");
+    }
+
+    private void RecoverAccounts()
+    {
+        if (File.Exists(Paths.AccountJournalFile))
+            new AccountVault(Paths, GetProfiles()).Recover(RequireStopped);
+    }
+
+    internal AccountVault ListAccounts()
+    {
+        using var gate = LauncherOperationGate.Acquire(Paths, TimeSpan.Zero);
+        RecoverAccounts();
+        var vault = new AccountVault(Paths, GetProfiles());
+        vault.Load();
+        return vault;
+    }
+
+    internal void SwitchAccount(AccountVault snapshot, string? fingerprint, string target)
+    {
+        using var gate = LauncherOperationGate.Acquire(Paths, TimeSpan.Zero);
+        RecoverAccounts();
+        if (!snapshot.Matches(Paths, GetProfiles()))
+            throw new InvalidOperationException("环境已变更，请重新打开账号库。");
+        snapshot.Move(fingerprint, target, RequireStopped);
+    }
+
+    private void ProtectLogin(string id)
+    {
+        var profile = ResolveRegistration(id);
+        if (profile.AuthMode == ProfileAuthMode.ChatGptAccount &&
+            File.Exists(Paths.CreateProfileScope(profile.ProfileDirectoryName).CompanyAuth))
+            throw new InvalidOperationException("请先在切换账号中将当前登录存回账号库，或在 Codex 内退出登录。");
+    }
+
     public async IAsyncEnumerable<string> QueryUsageAsync(
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellation)
     {
+        using var gate = await LauncherOperationGate.AcquireAsync(Paths, cancellation, TimeSpan.Zero);
+        RecoverAccounts();
         var package = packageLocator.LocateFromPackageRegistration();
         var cli = Path.Combine(package.InstallLocation, "app", "resources", "codex.exe");
         if (!File.Exists(cli)) throw new FileNotFoundException("未找到官方 Codex 命令行组件。");
@@ -125,6 +166,9 @@ public sealed class ProfileCoordinator
     {
         ArgumentNullException.ThrowIfNull(request);
         using var operationGate = LauncherOperationGate.Acquire(Paths);
+        RecoverAccounts();
+        if (!string.IsNullOrWhiteSpace(request.ProfileId) && request.AuthMode != ProfileAuthMode.ChatGptAccount)
+            ProtectLogin(request.ProfileId);
         if (!string.IsNullOrWhiteSpace(request.ProfileId) && IsManagedProfileRunning(request.ProfileId))
         {
             throw new InvalidOperationException("请先退出该隔离空间的 Codex App，再编辑连接配置。");
@@ -142,7 +186,9 @@ public sealed class ProfileCoordinator
         }
 
         using var operationGate = LauncherOperationGate.Acquire(Paths);
+        RecoverAccounts();
         var registration = ResolveRegistration(profileId);
+        if (deleteLocalContent) ProtectLogin(profileId);
         if (IsManagedProfileRunning(profileId))
         {
             throw new InvalidOperationException(
@@ -311,6 +357,7 @@ public sealed class ProfileCoordinator
         try
         {
             operationGate = await LauncherOperationGate.AcquireAsync(Paths, cancellationToken);
+            RecoverAccounts();
             cancellationToken.ThrowIfCancellationRequested();
             ManagedProfileRegistration? registration = null;
             if (channel == ChannelKind.Company)

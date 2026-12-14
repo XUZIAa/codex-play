@@ -158,9 +158,9 @@
                         <DockPanel>
                             <Border DockPanel.Dock="Top" Background="#F8FAFD" Padding="20,12" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
                                 <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="128"/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="128"/><ColumnDefinition Width="424"/></Grid.ColumnDefinitions>
                                     <TextBlock Text="环境名称" Style="{StaticResource MetricCaption}"/>
-                                    <TextBlock Grid.Column="1" Text="账号备注" Style="{StaticResource MetricCaption}"/>
+                                    <TextBlock Grid.Column="1" Text="环境备注" Style="{StaticResource MetricCaption}"/>
                                     <TextBlock Grid.Column="2" Text="规则来源" Style="{StaticResource MetricCaption}"/>
                                     <TextBlock Grid.Column="3" Text="状态" Style="{StaticResource MetricCaption}"/>
                                     <TextBlock Grid.Column="4" Text="操作" HorizontalAlignment="Right" Style="{StaticResource MetricCaption}"/>
@@ -179,7 +179,7 @@
                                                         </Style>
                                                     </Border.Style>
                                                     <Grid>
-                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="128"/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="128"/><ColumnDefinition Width="424"/></Grid.ColumnDefinitions>
                                                         <DockPanel Margin="0,0,12,0">
                                                             <Border Width="40" Height="40" Background="{Binding AccentSoftBrush}" CornerRadius="10" Margin="0,0,12,0">
                                                                 <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding AccentBrush}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -199,6 +199,8 @@
                                                             </StackPanel>
                                                         </Border>
                                                         <StackPanel Grid.Column="4" HorizontalAlignment="Right" Orientation="Horizontal">
+                                                            <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="9,0" Margin="0,0,8,0"
+                                                                    Content="切换账号" Click="SwitchAccount_Click" Visibility="{Binding AccountVisibility}"/>
                                                             <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="11,0" Content="设置" Visibility="{Binding SettingsVisibility}" Click="ProfileSettingsButton_Click"/>
                                                             <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="11,0" Margin="8,0" Content="环境与规则" Visibility="{Binding SettingsVisibility}" Click="Environment_Click"/>
                                                             <Button Style="{StaticResource PrimaryButton}" Height="36" Width="104" Padding="4,0" FontSize="13" Content="{Binding ActionText}" Click="ProfileLaunchButton_Click"/>
@@ -282,7 +284,7 @@
                       PreviewKeyDown="DialogOverlay_PreviewKeyDown"
                       Visibility="Collapsed"
                       Background="#66132138">
-                    <Border Width="418"
+                    <Border x:Name="DialogCard" Width="418"
                             Padding="26,24"
                             CornerRadius="16"
                             HorizontalAlignment="Center"
@@ -312,6 +314,12 @@
                                                FontSize="15" FontWeight="SemiBold"/>
                                 </DockPanel>
                             </Border>
+                            <StackPanel x:Name="AccountPanel" Visibility="Collapsed" Margin="0,15,0,0">
+                                <TextBlock x:Name="CurrentAccount" TextTrimming="CharacterEllipsis" Margin="0,0,0,10"/>
+                                <ComboBox x:Name="AccountChoices" Height="40" SelectionChanged="AccountChoiceChanged"
+                                          AutomationProperties.Name="选择登录账号"/>
+                                <CheckBox x:Name="LaunchAfterSwitch" Content="切换后启动此环境" Margin="0,12,0,0"/>
+                            </StackPanel>
                             <TextBlock x:Name="DialogBodyText"
                                        Foreground="{StaticResource TextSecondaryBrush}"
                                        FontSize="14"
