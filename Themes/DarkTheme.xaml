@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <FontFamily x:Key="DisplayFont">SimSun</FontFamily>
-    <FontFamily x:Key="TextFont">SimSun</FontFamily>
+    <FontFamily x:Key="DisplayFont">Microsoft YaHei UI</FontFamily>
+    <FontFamily x:Key="TextFont">Microsoft YaHei UI</FontFamily>
 
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#172B46" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#435572" />
@@ -49,7 +49,7 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CaretBrush" Value="{StaticResource AccentBrightBrush}" />
         <Setter Property="SelectionBrush" Value="#2259CF" />
-        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontFamily" Value="{DynamicResource TextFont}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusVisual}" />
@@ -99,7 +99,7 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CaretBrush" Value="{StaticResource AccentBrightBrush}" />
         <Setter Property="SelectionBrush" Value="#2259CF" />
-        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontFamily" Value="{DynamicResource TextFont}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusVisual}" />
@@ -187,7 +187,7 @@
         <Setter Property="Background" Value="{StaticResource InputBackgroundBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource InputBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontFamily" Value="{DynamicResource TextFont}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -207,6 +207,11 @@
                                 CornerRadius="10" />
 
                         <ToggleButton x:Name="DropDownToggle"
+                                      Style="{x:Null}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch"
+                                      Margin="0"
+                                      Padding="0"
                                       Background="Transparent"
                                       BorderThickness="0"
                                       ClickMode="Press"
@@ -420,7 +425,7 @@
         <Setter Property="BorderBrush" Value="#DBE3EE" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="10,7" />
-        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontFamily" Value="{DynamicResource TextFont}" />
         <Setter Property="FontSize" Value="11" />
         <Setter Property="HasDropShadow" Value="True" />
         <Setter Property="Template">
@@ -439,15 +444,15 @@
     </Style>
 
     <Style TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
-        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        <Setter Property="FontFamily" Value="{DynamicResource TextFont}" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
     </Style>
 
     <Style x:Key="PrimaryButton" TargetType="Button">
         <Setter Property="Height" Value="48" />
         <Setter Property="Padding" Value="20,0" />
         <Setter Property="Foreground" Value="#FFFFFF" />
-        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontFamily" Value="{DynamicResource TextFont}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
@@ -492,7 +497,7 @@
         <Setter Property="Background" Value="{StaticResource Surface2Brush}" />
         <Setter Property="BorderBrush" Value="{StaticResource StrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontFamily" Value="{DynamicResource TextFont}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
@@ -534,7 +539,7 @@
         <Setter Property="Background" Value="#FFF2F2" />
         <Setter Property="BorderBrush" Value="#F4C2C7" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontFamily" Value="{DynamicResource TextFont}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
@@ -597,7 +602,7 @@
 
     <Style x:Key="OptionCheckBox" TargetType="CheckBox">
         <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontFamily" Value="{DynamicResource TextFont}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusVisual}" />
@@ -700,5 +705,90 @@
         <Setter Property="Padding" Value="10,0"/>
         <Setter Property="Foreground" Value="#AE3039"/>
         <Setter Property="BorderBrush" Value="#EABCC0"/>
+    </Style>
+    <Style x:Key="Paper" TargetType="Border">
+        <Setter Property="Padding" Value="22"/>
+        <Setter Property="CornerRadius" Value="15"/>
+        <Setter Property="Background" Value="#FCFFFFFF"/>
+        <Setter Property="BorderBrush" Value="#DFE6F1"/>
+        <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style x:Key="AccountHeader" TargetType="DataGridColumnHeader">
+        <Setter Property="Height" Value="42"/>
+        <Setter Property="Foreground" Value="#52647F"/>
+        <Setter Property="FontFamily" Value="{DynamicResource TextFont}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridColumnHeader">
+                    <Border Background="#F5F8FC" BorderBrush="#E2E8F1" BorderThickness="0,0,0,1" Padding="10,0">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="AccountCell" TargetType="DataGridCell">
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="DataGridCell">
+                    <Border Background="Transparent" Padding="9,0">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="AccountRowStyle" TargetType="DataGridRow">
+        <Setter Property="Background" Value="White"/>
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource TextFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#F6F9FF"/></Trigger>
+            <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#F0F6FF"/></Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="TableLink" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="FontFamily" Value="{DynamicResource TextFont}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Padding" Value="5,7"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource KeyboardFocusVisual}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="6">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#E8F0FF"/>
+                <Setter Property="Foreground" Value="#164DBB"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="#AAB6C7"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="TablePicker" TargetType="ComboBox" BasedOn="{StaticResource InputComboBox}">
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Padding" Value="9,0,27,0"/>
+        <Setter Property="IsTextSearchEnabled" Value="False"/>
     </Style>
 </ResourceDictionary>

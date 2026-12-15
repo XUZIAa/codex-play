@@ -1,4 +1,4 @@
-<Window xml:lang="zh-CN" FontFamily="{StaticResource TextFont}" Foreground="#172B46" x:Class="CodexChannelLauncher.MergeWorkbenchWindow"
+<Window xml:lang="zh-CN" FontFamily="{DynamicResource TextFont}" Foreground="#172B46" x:Class="CodexChannelLauncher.MergeWorkbenchWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
@@ -39,7 +39,7 @@
             <Setter Property="BorderBrush" Value="{StaticResource InputBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="9" />
-            <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+            <Setter Property="FontFamily" Value="{DynamicResource TextFont}" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="AcceptsReturn" Value="True" />
             <Setter Property="AcceptsTab" Value="True" />
@@ -128,7 +128,7 @@
                                    FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="差异合并工作台" FontFamily="{StaticResource DisplayFont}"
+                        <TextBlock Text="差异合并工作台" FontFamily="{DynamicResource DisplayFont}"
                                    FontSize="15" FontWeight="SemiBold" />
                         <TextBlock x:Name="ScopeText" Text="个人 / 工作空间 · 逐块 Diff 与三方 Merge"
                                    FontSize="10.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
@@ -187,7 +187,7 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <StackPanel>
-                                        <TextBlock Text="{Binding RelativePath}" FontFamily="{StaticResource TextFont}"
+                                        <TextBlock Text="{Binding RelativePath}" FontFamily="{DynamicResource TextFont}"
                                                    FontSize="10.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource AccentBrightBrush}"
                                                    FontSize="10" Margin="0,4,0,0" />
@@ -214,7 +214,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock x:Name="SelectedPathText" Text="请选择差异文件"
-                                           FontFamily="{StaticResource TextFont}" FontSize="13"
+                                           FontFamily="{DynamicResource TextFont}" FontSize="13"
                                            FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                 <TextBlock x:Name="DocumentMetaText" Text="—" Foreground="{StaticResource TextSecondaryBrush}"
                                            FontSize="10" Margin="0,4,0,0" />

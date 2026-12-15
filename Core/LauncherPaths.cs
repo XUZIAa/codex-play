@@ -69,6 +69,7 @@ public sealed class LauncherPaths
     public string StateFile { get; }
     public string PreferencesFile => Path.Combine(StateDirectory, "environment-preferences.json");
     internal string AccountVaultFile => Path.Combine(StateDirectory, "accounts.dpapi");
+    internal string AccountDirectoryFile => Path.Combine(StateDirectory, "account-details.dpapi");
     internal string AccountJournalFile => Path.Combine(StateDirectory, "account-switch.dpapi");
 
     public string WorkProfileRegistrationFile { get; }

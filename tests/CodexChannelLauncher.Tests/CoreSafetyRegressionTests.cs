@@ -6,6 +6,59 @@ namespace CodexChannelLauncher.Tests;
 
 public sealed class CoreSafetyRegressionTests
 {
+    [Fact]
+    public void LegacyPreferencesKeepRulesAndAcceptAppearanceOptions()
+    {
+        using var fixture = new DirectoryFixture();
+        var paths = fixture.CreatePaths();
+        paths.EnsureRuntimeDirectories();
+        File.WriteAllText(paths.PreferencesFile, """{"SchemaVersion":1,"AllowParallel":true,"Environments":{"work":{"AccountLabel":"dev"}}}""");
+        var prefs = EnvironmentPreferences.Read(paths);
+        Assert.True(prefs.CloseToTray);
+        Assert.Equal("Microsoft YaHei UI", prefs.FontFamily);
+        EnvironmentPreferences.Update(paths, options =>
+        {
+            options.CloseToTray = false;
+            options.FontFamily = "SimSun";
+            options.WallpaperOpacity = .35;
+            options.WallpaperBlur = 7;
+        });
+        prefs = EnvironmentPreferences.Read(paths);
+        Assert.True(prefs.AllowParallel);
+        Assert.Equal("dev", prefs.For("work").AccountLabel);
+        Assert.False(prefs.CloseToTray);
+        Assert.Equal("SimSun", prefs.FontFamily);
+        Assert.Equal(.35, prefs.WallpaperOpacity);
+        Assert.Equal(7, prefs.WallpaperBlur);
+    }
+
+    [Fact]
+    public void UnknownLimitsDoNotShowInventedPercentages()
+    {
+        using var empty = JsonDocument.Parse("""{"result":{"rateLimits":{"primary":null}}}""");
+        Assert.Empty(AccountUsage.ParseLimits(empty.RootElement).Windows);
+        using var response = JsonDocument.Parse("""{"result":{"rateLimits":{"planType":"plus","primary":{"usedPercent":18,"windowDurationMins":300},"secondary":{"usedPercent":100,"windowDurationMins":10080}}}}""");
+        var usage = AccountUsage.ParseLimits(response.RootElement);
+        Assert.Equal("plus", usage.Plan);
+        Assert.Equal(82, usage.Windows[0].Remaining);
+        Assert.Equal(0, usage.Windows[1].Remaining);
+    }
+
+    [Fact]
+    public void SwitchingLoginInvalidatesEnvironmentQuota()
+    {
+        var cache = new UsageCache();
+        cache.Track("a", 7);
+        cache.Set("a", new UsageSnapshot("plus", [], "first"));
+        cache.Set("b", new UsageSnapshot("team", [], "second"));
+        Assert.False(cache.Track("a", 7));
+        Assert.True(cache.Track("a", 9));
+        Assert.Null(cache.Get("a"));
+        Assert.NotNull(cache.Get("b"));
+        cache.Clear();
+        Assert.Null(cache.Get("b"));
+    }
+
     private static byte[] TestLogin(string name, string refresh = "local-test")
     {
         var claims = JsonSerializer.SerializeToUtf8Bytes(new { sub = name, email = name + "@example.invalid", exp = 1 });
@@ -19,6 +72,322 @@ public sealed class CoreSafetyRegressionTests
 
     private static ManagedProfileRegistration TestProfile(string id) =>
         new(1, id, id, id, ProfileAuthMode.ChatGptAccount, "#123456", default, default);
+
+    [Fact]
+    public void AccountDirectorySurvivesReleaseNewSignInRefreshAndReassignment()
+    {
+        using var fixture = new DirectoryFixture();
+        var paths = fixture.CreatePaths();
+        paths.EnsureRuntimeDirectories();
+        Directory.CreateDirectory(paths.PersonalCodexHome);
+        var other = paths.CreateProfileScope("work");
+        other.EnsureWorkProfileDirectories();
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("one"));
+        File.WriteAllBytes(other.CompanyAuth, TestLogin("two"));
+        AccountVault Load()
+        {
+            var vault = new AccountVault(paths, [TestProfile("work")]);
+            vault.Load();
+            return vault;
+        }
+
+        var first = Load();
+        first.Move(null, "work", _ => { });
+        var legacy = File.ReadAllBytes(paths.AccountVaultFile);
+        var initial = Load().Synchronize();
+        Assert.Equal(2, initial.Entries.Count);
+        Assert.All(initial.Entries, entry => Assert.Equal(AccountStatus.Normal, entry.Status));
+        Assert.Equal(legacy, File.ReadAllBytes(paths.AccountVaultFile));
+        var saved = initial.Entries.Single(e => e.EnvironmentId == null);
+        Load().EditDetails(saved.Fingerprint, initial.Revision, "测试账号", "保留备注", AccountStatus.Normal, "unit-test-only");
+        File.WriteAllBytes(other.CompanyAuth, TestLogin("three"));
+        var refreshed = Load().Synchronize();
+        Assert.Equal(3, refreshed.Entries.Count);
+        var added = refreshed.Entries.Single(e => e.EnvironmentId == "work");
+        Assert.StartsWith("three@", added.Name);
+        Assert.Equal(AccountStatus.Normal, added.Status);
+        Assert.Equal(refreshed.Revision, Load().Synchronize().Revision);
+        Assert.Equal(legacy, File.ReadAllBytes(paths.AccountVaultFile));
+
+        Load().Move(saved.Fingerprint, "work", _ => { });
+        var assigned = Load().Synchronize();
+        var account = assigned.Entries.Single(e => e.EnvironmentId == "work");
+        Assert.Equal(saved.Fingerprint, account.Fingerprint);
+        Assert.Equal("测试账号", account.Name);
+        Assert.Equal("保留备注", account.Note);
+        Assert.True(account.HasPassword);
+        Assert.Equal(added.Fingerprint, assigned.Entries.Single(e => e.EnvironmentId == null).Fingerprint);
+        Assert.Equal("unit-test-only", Load().ReadSavedPassword(saved.Fingerprint, assigned.Revision));
+        Assert.Equal(TestLogin("two"), File.ReadAllBytes(other.CompanyAuth));
+        Assert.Equal(TestLogin("one"), File.ReadAllBytes(paths.PersonalAuth));
+    }
+
+    [Fact]
+    public void AccountEditsAreEncryptedAndNeverRewriteTheSignIn()
+    {
+        using var fixture = new DirectoryFixture();
+        var paths = fixture.CreatePaths();
+        var coordinator = new ProfileCoordinator(paths);
+        Directory.CreateDirectory(paths.PersonalCodexHome);
+        var original = TestLogin("alpha");
+        File.WriteAllBytes(paths.PersonalAuth, original);
+        var directory = coordinator.RefreshAccounts();
+        var key = Assert.Single(directory.Entries).Fingerprint;
+        coordinator.EditAccount(key, directory.Revision, "local-name", "private-note", AccountStatus.Expired, " 演示-test-value ");
+        var reopened = new ProfileCoordinator(fixture.CreatePaths());
+        var current = reopened.RefreshAccounts();
+        var entry = Assert.Single(current.Entries);
+        Assert.Equal("local-name", entry.Name);
+        Assert.Equal("private-note", entry.Note);
+        Assert.Equal(AccountStatus.Expired, entry.Status);
+        Assert.True(entry.CanRelease);
+        Assert.False(entry.CanAssign);
+        Assert.True(entry.HasPassword);
+        Assert.Equal(" 演示-test-value ", reopened.ReadSavedPassword(key, current.Revision));
+        var encrypted = File.ReadAllBytes(paths.AccountDirectoryFile);
+        Assert.DoesNotContain("private-note", System.Text.Encoding.UTF8.GetString(encrypted));
+        var inside = AccountVault.Open<Dictionary<string, AccountDetails>>(encrypted);
+        Assert.DoesNotContain("test-value", System.Text.Encoding.UTF8.GetString(inside[key].ProtectedPassword!));
+        Assert.DoesNotContain("test-value", JsonSerializer.Serialize(entry));
+        Assert.Throws<InvalidOperationException>(() =>
+            coordinator.EditAccount(key, directory.Revision, "stale", "", AccountStatus.Normal, ""));
+        Assert.Equal(encrypted, File.ReadAllBytes(paths.AccountDirectoryFile));
+        reopened.EditAccount(key, current.Revision, "", "keep", AccountStatus.Normal, null);
+        var restored = reopened.RefreshAccounts();
+        Assert.Equal(" 演示-test-value ", reopened.ReadSavedPassword(key, restored.Revision));
+        Assert.StartsWith("alpha@", Assert.Single(restored.Entries).Name);
+        reopened.EditAccount(key, restored.Revision, "", "keep", AccountStatus.Normal, "");
+        var cleared = reopened.RefreshAccounts();
+        Assert.False(Assert.Single(cleared.Entries).HasPassword);
+        Assert.Empty(reopened.ReadSavedPassword(key, cleared.Revision));
+        Assert.Equal(original, File.ReadAllBytes(paths.PersonalAuth));
+        Assert.False(File.Exists(paths.AccountVaultFile));
+        Assert.False(File.Exists(paths.AccountJournalFile));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void RestrictedAccountsCanBeReleasedButNotAssignedUntilRestored(int state)
+    {
+        using var fixture = new DirectoryFixture();
+        var paths = fixture.CreatePaths();
+        paths.EnsureRuntimeDirectories();
+        Directory.CreateDirectory(paths.PersonalCodexHome);
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("first"));
+        var other = paths.CreateProfileScope("work");
+        other.EnsureWorkProfileDirectories();
+        File.WriteAllBytes(other.CompanyAuth, TestLogin("second"));
+        var vault = new AccountVault(paths, [TestProfile("work")]);
+        vault.Load();
+        var initial = vault.Synchronize();
+        var key = initial.Entries.Single(a => a.EnvironmentId == AccountVault.Personal).Fingerprint;
+        var stale = new AccountVault(paths, [TestProfile("work")]);
+        stale.Load();
+        vault.EditDetails(key, initial.Revision, "same", "note", (AccountStatus)state, null);
+        Assert.Throws<InvalidOperationException>(() => stale.Move(key, "work", _ => { }));
+        vault.Load();
+        Assert.Throws<InvalidOperationException>(() => vault.Move(key, "work", _ => { }));
+        vault.Move(null, AccountVault.Personal, _ => { });
+        vault.Load();
+        Assert.Throws<InvalidOperationException>(() => vault.Move(key, "work", _ => { }));
+        Assert.Equal(TestLogin("second"), File.ReadAllBytes(other.CompanyAuth));
+        var parked = vault.Synchronize();
+        Assert.Equal((AccountStatus)state, parked.Entries.Single(x => x.Fingerprint == key).Status);
+        vault.EditDetails(key, parked.Revision, "same", "note", AccountStatus.Normal, null);
+        vault.Load();
+        vault.Move(key, "work", _ => { });
+        Assert.Equal(TestLogin("first"), File.ReadAllBytes(other.CompanyAuth));
+    }
+
+    [Fact]
+    public void ExternalReplacementRetainsNotesAndDoesNotInventAnIdleSignIn()
+    {
+        using var fixture = new DirectoryFixture();
+        var paths = fixture.CreatePaths();
+        var coordinator = new ProfileCoordinator(paths);
+        Directory.CreateDirectory(paths.PersonalCodexHome);
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("first"));
+        var initial = coordinator.RefreshAccounts();
+        var key = Assert.Single(initial.Entries).Fingerprint;
+        coordinator.EditAccount(key, initial.Revision, "local", "original", AccountStatus.Normal, null);
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("second"));
+        var updated = coordinator.RefreshAccounts();
+        Assert.Equal(2, updated.Entries.Count);
+        var old = updated.Entries.Single(e => e.Fingerprint == key);
+        Assert.Equal("original", old.Note);
+        Assert.False(old.CanAssign);
+        Assert.False(old.CanRelease);
+        Assert.NotNull(old.Unavailable);
+        Assert.Single(coordinator.ListAccounts().Accounts);
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("first", "updated-test-login"));
+        var signedIn = coordinator.RefreshAccounts();
+        var first = signedIn.Entries.Single(e => e.Fingerprint == key);
+        Assert.Equal("local", first.Name);
+        Assert.True(first.CanRelease);
+        Assert.True(first.CanAssign);
+    }
+
+    [Fact]
+    public void DuplicateAndReauthenticatedLoginsHaveOneRowAndNoSilentLoginWrites()
+    {
+        using var fixture = new DirectoryFixture();
+        var paths = fixture.CreatePaths();
+        paths.EnsureRuntimeDirectories();
+        Directory.CreateDirectory(paths.PersonalCodexHome);
+        var other = paths.CreateProfileScope("work");
+        other.EnsureWorkProfileDirectories();
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("first"));
+        var vault = new AccountVault(paths, [TestProfile("work")]);
+        vault.Load();
+        vault.Move(null, AccountVault.Personal, _ => { });
+        var parked = File.ReadAllBytes(paths.AccountVaultFile);
+        File.WriteAllBytes(other.CompanyAuth, TestLogin("first", "rotated"));
+        vault.Load(includeConflicts: true);
+        Assert.Equal("work", Assert.Single(vault.Synchronize().Entries).EnvironmentId);
+        Assert.Equal(parked, File.ReadAllBytes(paths.AccountVaultFile));
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("first", "another"));
+        vault.Load(includeConflicts: true);
+        var duplicate = vault.Synchronize();
+        Assert.Equal(2, duplicate.Blocked.Count);
+        Assert.False(Assert.Single(duplicate.Entries).CanAssign);
+        Assert.Throws<InvalidOperationException>(() => vault.Move(null, "work", _ => { }));
+        Assert.Equal(parked, File.ReadAllBytes(paths.AccountVaultFile));
+        Assert.Equal(TestLogin("first", "rotated"), File.ReadAllBytes(other.CompanyAuth));
+        Assert.Equal(TestLogin("first", "another"), File.ReadAllBytes(paths.PersonalAuth));
+    }
+
+    [Fact]
+    public void DuplicateLoginsStayVisibleOnHomeAndResolveWithoutTouchingTheOtherEnvironment()
+    {
+        using var fixture = new DirectoryFixture();
+        var paths = fixture.CreatePaths();
+        var coordinator = new ProfileCoordinator(paths);
+        Directory.CreateDirectory(paths.PersonalCodexHome);
+        var work = coordinator.ConfigureWorkProfile(new ProfileSetupRequest(ProfileSetupMode.Create,
+            "工作空间", AuthMode: ProfileAuthMode.ChatGptAccount));
+        var workspace = coordinator.CreateProfileScope(work.ProfileId).Paths;
+        var original = TestLogin("one");
+        File.WriteAllBytes(paths.PersonalAuth, original);
+        File.WriteAllBytes(workspace.CompanyAuth, TestLogin("two"));
+        var initial = coordinator.RefreshAccountView();
+        var next = initial.Logins[work.ProfileId].Fingerprint;
+        var keep = initial.Logins[AccountVault.Personal].Fingerprint;
+        coordinator.EditAccount(keep, initial.Directory.Revision, "个人账号", "备注", AccountStatus.Normal, null);
+        coordinator.ListAccounts().Move(null, work.ProfileId, _ => { });
+        File.WriteAllBytes(workspace.CompanyAuth, TestLogin("one", "separate-session"));
+        var conflict = coordinator.RefreshAccountView();
+        Assert.Equal(2, conflict.Logins.Count);
+        Assert.Equal(2, conflict.Directory.Entries.Count);
+        Assert.Equal(2, conflict.Directory.Blocked.Count);
+        Assert.All(conflict.Logins.Values, login =>
+        {
+            Assert.Equal(keep, login.Fingerprint);
+            Assert.Equal("个人账号", login.Name);
+        });
+        Assert.Throws<InvalidOperationException>(() => coordinator.ListAccounts().Move(next, work.ProfileId, _ => { }));
+        File.Delete(workspace.CompanyAuth);
+        var ready = coordinator.RefreshAccountView();
+        Assert.Empty(ready.Directory.Blocked);
+        Assert.True(ready.Directory.Entries.Single(e => e.Fingerprint == next).CanAssign);
+        coordinator.ListAccounts().Move(next, work.ProfileId, _ => { }, [AccountVault.Personal], keep);
+        var assigned = coordinator.RefreshAccountView();
+        Assert.Equal(next, assigned.Logins[work.ProfileId].Fingerprint);
+        Assert.Equal(keep, assigned.Logins[AccountVault.Personal].Fingerprint);
+        Assert.Equal(original, File.ReadAllBytes(paths.PersonalAuth));
+        Assert.Equal(TestLogin("two"), File.ReadAllBytes(workspace.CompanyAuth));
+    }
+
+    [Fact]
+    public void GuidedAssignmentRejectsExternalLoginChangesWhileConfirming()
+    {
+        using var fixture = new DirectoryFixture();
+        var paths = fixture.CreatePaths();
+        paths.EnsureRuntimeDirectories();
+        Directory.CreateDirectory(paths.PersonalCodexHome);
+        var work = paths.CreateProfileScope("work");
+        work.EnsureWorkProfileDirectories();
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("initial"));
+        File.WriteAllBytes(work.CompanyAuth, TestLogin("replacement"));
+        var vault = new AccountVault(paths, [TestProfile("work")]);
+        vault.Load();
+        var previous = vault.EnvironmentLogins()[AccountVault.Personal].Fingerprint;
+        var next = vault.EnvironmentLogins()["work"].Fingerprint;
+        vault.Move(null, "work", _ => { });
+        vault.Load();
+        var saved = File.ReadAllBytes(paths.AccountVaultFile);
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("changed-elsewhere"));
+        Assert.Throws<InvalidOperationException>(() =>
+            vault.Move(next, "work", _ => { }, [AccountVault.Personal], previous));
+        Assert.False(File.Exists(work.CompanyAuth));
+        Assert.Equal(saved, File.ReadAllBytes(paths.AccountVaultFile));
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("initial"));
+        File.WriteAllBytes(work.CompanyAuth, TestLogin("unexpected"));
+        Assert.Throws<InvalidOperationException>(() =>
+            vault.Move(next, "work", _ => { }, [AccountVault.Personal], previous));
+        Assert.Equal(TestLogin("unexpected"), File.ReadAllBytes(work.CompanyAuth));
+        Assert.Equal(saved, File.ReadAllBytes(paths.AccountVaultFile));
+        Assert.False(File.Exists(paths.AccountJournalFile));
+    }
+
+    [Fact]
+    public void UsageBelongsToTheAccountAcrossLoginChanges()
+    {
+        using var fixture = new DirectoryFixture();
+        var paths = fixture.CreatePaths();
+        Directory.CreateDirectory(paths.PersonalCodexHome);
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("first"));
+        var id = AccountVault.UsageIdentity(paths.PersonalCodexHome)!;
+        Assert.NotNull(id);
+        var cache = new UsageCache();
+        var quota = new UsageSnapshot("plus", [new("5 小时", 75, "")], "details");
+        cache.Track("work", 1);
+        cache.Set("work", quota, id);
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("first", "rotated"));
+        Assert.Equal(id, AccountVault.UsageIdentity(paths.PersonalCodexHome));
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("second"));
+        var next = AccountVault.UsageIdentity(paths.PersonalCodexHome)!;
+        Assert.NotEqual(id, next);
+        cache.Track("work", 2);
+        Assert.Null(cache.Get("work"));
+        Assert.Null(cache.ForAccount(next));
+        Assert.Same(quota, cache.ForAccount(id));
+        File.WriteAllText(paths.PersonalConfig, "cli_auth_credentials_store = \"keyring\"");
+        Assert.Null(AccountVault.UsageIdentity(paths.PersonalCodexHome));
+    }
+
+    [Fact]
+    public async Task QuotaRejectsChangedAccountsBeforeAndDuringTheRequest()
+    {
+        using var fixture = new DirectoryFixture();
+        var paths = fixture.CreatePaths();
+        var home = paths.PersonalCodexHome;
+        Directory.CreateDirectory(home);
+        File.WriteAllBytes(paths.PersonalAuth, TestLogin("before"));
+        var expected = AccountVault.UsageIdentity(home)!;
+        var result = new UsageSnapshot("plus", [new("5 小时", 88, "")], "test");
+        var stable = await AccountUsage.ReadVerifiedAsync(home, expected, () =>
+        {
+            File.WriteAllBytes(paths.PersonalAuth, TestLogin("before", "rotated"));
+            return Task.FromResult(result);
+        });
+        Assert.Equal(expected, stable.Fingerprint);
+        Assert.Same(result, stable.Usage);
+        var changed = await AccountUsage.ReadVerifiedAsync(home, expected, () =>
+        {
+            File.WriteAllBytes(paths.PersonalAuth, TestLogin("after"));
+            return Task.FromResult(result);
+        });
+        Assert.Null(changed.Fingerprint);
+        Assert.Empty(changed.Usage.Windows);
+        var stale = await AccountUsage.ReadVerifiedAsync(home, expected,
+            () => throw new InvalidOperationException("不应发起请求"));
+        Assert.Null(stale.Fingerprint);
+        Assert.Empty(stale.Usage.Windows);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => AccountUsage.ReadVerifiedAsync(home,
+            AccountVault.UsageIdentity(home), () => throw new OperationCanceledException()));
+    }
 
     [Fact]
     public void ThreeAccountsMoveAndReturnWithoutMovingRulesOrHistory()
@@ -66,6 +435,30 @@ public sealed class CoreSafetyRegressionTests
         Assert.Equal("beta rules", File.ReadAllText(rules));
         Assert.Equal("beta history", File.ReadAllText(history));
         Assert.False(File.Exists(paths.AccountJournalFile));
+    }
+
+    [Fact]
+    public void SwitchOnlyClosesTheSelectedSourceAndTarget()
+    {
+        var personal = new ChatGptProcessSnapshot(1, 0, DateTime.UnixEpoch, "personal");
+        var work = personal with { ProcessId = 2, ExecutablePath = "work" };
+        ChatGptProcessOwnership[] roots =
+        [
+            new(personal, false, null),
+            new(work, true, "work"),
+            new(work with { ProcessId = 3 }, true, "other"),
+            new(work with { ProcessId = 4 }, true, null)
+        ];
+        var both = ProcessInventory.SelectSwitchTargets(roots, AccountVault.Personal, "work");
+        Assert.Equal(2, both.Count);
+        Assert.Equal(personal, both[AccountVault.Personal]);
+        Assert.Equal(work, both["work"]);
+        Assert.Equal(work, Assert.Single(ProcessInventory.SelectSwitchTargets(roots, null, "work")).Value);
+        Assert.Equal(personal, Assert.Single(ProcessInventory.SelectSwitchTargets(roots, null, AccountVault.Personal)).Value);
+        Assert.Equal(work, Assert.Single(ProcessInventory.SelectSwitchTargets(roots, "work", "stopped")).Value);
+        Assert.Empty(ProcessInventory.SelectSwitchTargets(roots, null, "stopped"));
+        Assert.Throws<InvalidOperationException>(() => ProcessInventory.SelectSwitchTargets(
+            [.. roots, new(work with { ProcessId = 5 }, true, "WORK")], null, "work"));
     }
 
     [Fact]

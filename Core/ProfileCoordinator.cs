@@ -88,22 +88,69 @@ public sealed class ProfileCoordinator
             new AccountVault(Paths, GetProfiles()).Recover(RequireStopped);
     }
 
-    internal AccountVault ListAccounts()
+    private AccountVault LoadAccounts()
     {
-        using var gate = LauncherOperationGate.Acquire(Paths, TimeSpan.Zero);
         RecoverAccounts();
         var vault = new AccountVault(Paths, GetProfiles());
-        vault.Load();
+        vault.Load(includeConflicts: true);
         return vault;
     }
 
-    internal void SwitchAccount(AccountVault snapshot, string? fingerprint, string target)
+    internal AccountVault ListAccounts()
+    {
+        using var gate = LauncherOperationGate.Acquire(Paths, TimeSpan.Zero);
+        return LoadAccounts();
+    }
+
+    internal AccountDirectory RefreshAccounts() => RefreshAccountView().Directory;
+
+    internal (AccountDirectory Directory, Dictionary<string, (string Fingerprint, string Name)> Logins) RefreshAccountView()
+    {
+        using var gate = LauncherOperationGate.Acquire(Paths, TimeSpan.Zero);
+        var vault = LoadAccounts();
+        return (vault.Synchronize(), vault.EnvironmentLogins());
+    }
+
+    internal void EditAccount(string fingerprint, string revision, string account, string note,
+        AccountStatus status, string? password)
+    {
+        using var gate = LauncherOperationGate.Acquire(Paths, TimeSpan.Zero);
+        new AccountVault(Paths, []).EditDetails(fingerprint, revision, account, note, status, password);
+    }
+
+    internal string ReadSavedPassword(string fingerprint, string revision)
+    {
+        using var gate = LauncherOperationGate.Acquire(Paths, TimeSpan.Zero);
+        return new AccountVault(Paths, []).ReadSavedPassword(fingerprint, revision);
+    }
+
+    internal void ValidateSwitchTargets(AccountVault snapshot, string? source, string target,
+        IReadOnlyDictionary<string, ChatGptProcessSnapshot> expected)
+    {
+        using var gate = LauncherOperationGate.Acquire(Paths, TimeSpan.Zero);
+        if (!snapshot.Matches(Paths, GetProfiles()))
+            throw new InvalidOperationException("环境已变更，请重新打开账号库。");
+        foreach (var id in new[] { source, target })
+        {
+            if (id == null) continue;
+            if (!expected.TryGetValue(id, out var process))
+            {
+                RequireStopped(id);
+                continue;
+            }
+            if (FindCloseTarget(id == AccountVault.Personal ? null : id) != process)
+                throw new InvalidOperationException($"「{snapshot.Names[id]}」的进程已变化或无法核实归属，请重新选择。");
+        }
+    }
+
+    internal void SwitchAccount(AccountVault snapshot, string? fingerprint, string target,
+        string[]? keep = null, string? previous = null)
     {
         using var gate = LauncherOperationGate.Acquire(Paths, TimeSpan.Zero);
         RecoverAccounts();
         if (!snapshot.Matches(Paths, GetProfiles()))
             throw new InvalidOperationException("环境已变更，请重新打开账号库。");
-        snapshot.Move(fingerprint, target, RequireStopped);
+        snapshot.Move(fingerprint, target, RequireStopped, keep, previous);
     }
 
     private void ProtectLogin(string id)
@@ -114,8 +161,9 @@ public sealed class ProfileCoordinator
             throw new InvalidOperationException("请先在切换账号中将当前登录存回账号库，或在 Codex 内退出登录。");
     }
 
-    public async IAsyncEnumerable<string> QueryUsageAsync(
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellation)
+    internal async IAsyncEnumerable<(string Id, string Name, UsageSnapshot Usage, string? Fingerprint)> QueryUsageAsync(
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellation,
+        IReadOnlyDictionary<string, string>? selection = null)
     {
         using var gate = await LauncherOperationGate.AcquireAsync(Paths, cancellation, TimeSpan.Zero);
         RecoverAccounts();
@@ -126,24 +174,27 @@ public sealed class ProfileCoordinator
         foreach (var profile in profiles.Prepend(null))
         {
             cancellation.ThrowIfCancellationRequested();
+            var id = profile?.ProfileId ?? AccountVault.Personal;
+            if (selection != null && !selection.ContainsKey(id)) continue;
             var name = profile?.DisplayName ?? "个人空间";
-            string result;
+            string? fingerprint = null;
+            UsageSnapshot result;
             try
             {
                 var home = profile is null ? Paths.PersonalCodexHome :
                     Paths.CreateProfileScope(profile.ProfileDirectoryName).CompanyCodexHome;
                 LauncherPaths.EnsureNoReparsePoints(home);
-                result = Directory.Exists(home)
-                    ? await AccountUsage.ReadAsync(cli, home, ScrubbedEnvironmentVariables, cancellation)
-                    : "环境目录不存在";
+                if (!Directory.Exists(home)) result = new("", [], "环境目录不存在");
+                else (result, fingerprint) = await AccountUsage.ReadVerifiedAsync(home, selection?[id],
+                    () => AccountUsage.ReadAsync(cli, home, ScrubbedEnvironmentVariables, cancellation));
             }
             catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
             {
-                result = "请求超时，请重试";
+                result = new("", [], "请求超时，请重试");
             }
             catch (OperationCanceledException) { throw; }
-            catch (Exception ex) { result = "查询失败：" + ex.Message; }
-            yield return name + Environment.NewLine + result;
+            catch (Exception ex) { result = new("", [], "查询失败：" + ex.Message); }
+            yield return (id, name, result, fingerprint);
         }
     }
 

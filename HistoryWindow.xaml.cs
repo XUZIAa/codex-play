@@ -4,12 +4,12 @@ using CodexChannelLauncher.Core;
 
 namespace CodexChannelLauncher;
 
-public partial class HistoryWindow : Window
+public partial class HistoryWindow : UserControl
 {
     private readonly ProfileCoordinator coordinator;
     private readonly ManagedProfileRegistration[] profiles;
     private IReadOnlyList<HistoryItem> items = [];
-    public string? SelectedId { get; private set; }
+    public event Action<string>? OpenRequested;
 
     public HistoryWindow(ProfileCoordinator coordinator, string id)
     {
@@ -64,7 +64,6 @@ public partial class HistoryWindow : Window
     private void OpenSource(object sender, RoutedEventArgs e)
     {
         if (Threads.SelectedItem is not HistoryItem item) return;
-        SelectedId = item.ProfileId;
-        DialogResult = true;
+        OpenRequested?.Invoke(item.ProfileId);
     }
 }

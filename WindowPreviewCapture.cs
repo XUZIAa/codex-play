@@ -6,7 +6,7 @@ namespace CodexChannelLauncher;
 
 internal static class WindowPreviewCapture
 {
-    public static void Save(Window window, string outputPath)
+    public static void Save(Window window, string outputPath, int dpi = 96)
     {
         window.UpdateLayout();
         if (window.Content is not FrameworkElement visual)
@@ -16,7 +16,7 @@ internal static class WindowPreviewCapture
 
         var width = Math.Max(1, (int)Math.Ceiling(visual.ActualWidth));
         var height = Math.Max(1, (int)Math.Ceiling(visual.ActualHeight));
-        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        var bitmap = new RenderTargetBitmap(width * dpi / 96, height * dpi / 96, dpi, dpi, PixelFormats.Pbgra32);
         bitmap.Render(visual);
 
         var directory = Path.GetDirectoryName(outputPath);

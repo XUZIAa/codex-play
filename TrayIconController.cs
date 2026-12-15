@@ -12,7 +12,7 @@ internal sealed class TrayIconController : IDisposable
     private readonly FormsNotifyIcon notifyIcon;
     private readonly FormsContextMenuStrip contextMenu;
     private readonly DrawingIcon icon;
-    private readonly System.Drawing.Font menuFont = new("SimSun", 10f);
+    private System.Drawing.Font menuFont = new("SimSun", 10f);
     private bool disposed;
 
     public TrayIconController(Action showWindow, Action exitApplication)
@@ -45,6 +45,15 @@ internal sealed class TrayIconController : IDisposable
                 showWindow();
             }
         };
+    }
+
+    public void SetFont(string family)
+    {
+        if (disposed) return;
+        var previous = menuFont;
+        menuFont = new System.Drawing.Font(family, 10f);
+        contextMenu.Font = menuFont;
+        previous.Dispose();
     }
 
     public void Dispose()

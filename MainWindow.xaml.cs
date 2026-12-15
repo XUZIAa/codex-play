@@ -17,6 +17,10 @@ public sealed class ProfileCardViewModel
 
     public required bool IsPersonal { get; init; }
     public required bool IsRunning { get; init; }
+    public string AccountText { get; internal set; } = "";
+    public string QuotaText { get; internal set; } = "待查询";
+    internal UsageSnapshot? Usage { get; set; }
+    public System.Collections.IEnumerable Limits => Usage?.Windows ?? [];
 
     public required string Eyebrow { get; init; }
 
@@ -62,11 +66,12 @@ public sealed class ProfileCardViewModel
     public Visibility AccountVisibility { get; init; } = Visibility.Visible;
 }
 
-public partial class MainWindow : Window
+public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 {
     private const string PersonalIdentity = "personal";
 
     private readonly ProfileCoordinator coordinator;
+    private readonly UsageCache usageByEnvironment = new();
     private CancellationTokenSource? usageQuery;
     private readonly string? previewOutput;
     private readonly DispatcherTimer statusTimer;
@@ -78,14 +83,18 @@ public partial class MainWindow : Window
     private bool persistMode;
     private AccountVault? accountList;
     private string accountTarget = "";
+    private IReadOnlyList<ChatGptProcessOwnership> switchRoots = [];
+    private Dictionary<string, ChatGptProcessSnapshot> switchTargets = [];
     private List<ProfileCardViewModel> environments = [];
     private string? busyIdentity;
 
     public MainWindow(ProfileCoordinator coordinator, string? previewOutput = null)
     {
-        this.coordinator = coordinator;
         this.previewOutput = string.IsNullOrWhiteSpace(previewOutput) ? null : previewOutput;
+        this.coordinator = coordinator;
         InitializeComponent();
+        Deactivated += (_, _) => HidePassword();
+        ViewPassword.LostKeyboardFocus += (_, _) => HidePassword();
 
         coordinator.ProgressChanged += Coordinator_ProgressChanged;
         statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
@@ -104,49 +113,49 @@ public partial class MainWindow : Window
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        Nav.SelectedIndex = 0;
         LoadWallpaper();
-        RootContent.BeginAnimation(
-            OpacityProperty,
-            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(420))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
-
+        RootContent.Opacity = 1;
         try
         {
-            ParallelToggle.IsChecked = EnvironmentPreferences.Read(coordinator.Paths).AllowParallel;
+            var preferences = EnvironmentPreferences.Read(coordinator.Paths);
+            InitializeAppearance(preferences);
+            ParallelToggle.IsChecked = preferences.AllowParallel;
+            ParallelSummaryText.Text = preferences.AllowParallel ? "不同环境可以同时运行" : "启动其他环境前提示确认";
             persistMode = previewOutput is null;
         }
         catch (Exception ex) { ShowToast(ex.Message, true); }
         await RefreshStatusAsync(false);
-        if (previewOutput is null)
-        {
-            try
-            {
-                if ((await Task.Run(coordinator.GetProfiles)).Count == 0)
-                {
-                    await OpenSetupWindowAsync(null);
-                }
-            }
-            catch (Exception exception)
-            {
-                ShowToast(exception.Message, true);
-            }
-        }
-
         statusTimer.Start();
         if (previewOutput is not null)
         {
             statusTimer.Stop();
             await Task.Delay(700);
             WindowPreviewCapture.Save(this, previewOutput);
+            if (Environment.GetEnvironmentVariable("CODEX_PLAY_PREVIEW_ALL") == "1")
+            {
+                for (var page = 0; page < 6; page++)
+                {
+                    Nav.SelectedIndex = page;
+                    Width = 850;
+                    Height = 605;
+                    await Task.Delay(350);
+                    WindowPreviewCapture.Save(this, Path.ChangeExtension(previewOutput, $"page{page}.png"), 144);
+                }
+            }
             Close();
         }
     }
 
     private async void QueryUsage_Click(object sender, RoutedEventArgs e)
     {
-        if (usageQuery is not null) return;
+        if (Nav.SelectedIndex == 1)
+        {
+            if (usageQuery != null) usageQuery.Cancel();
+            else await RefreshAccountUsageAsync(null);
+            return;
+        }
+        if (usageQuery is not null || isBusy) return;
         using var pending = new CancellationTokenSource();
         usageQuery = pending;
         UsageButton.IsEnabled = false;
@@ -159,7 +168,8 @@ public partial class MainWindow : Window
             await foreach (var item in coordinator.QueryUsageAsync(pending.Token))
             {
                 if (pending.IsCancellationRequested) return;
-                var lines = item.Split(Environment.NewLine, 2);
+                usageByEnvironment.Set(item.Id, item.Usage, item.Fingerprint);
+                var lines = new[] { item.Name + "   " + item.Usage.Plan, item.Usage.Details };
                 var panel = new StackPanel();
                 panel.Children.Add(new TextBlock { Text = lines[0], FontSize = 16, FontWeight = FontWeights.SemiBold });
                 panel.Children.Add(new TextBlock
@@ -182,6 +192,8 @@ public partial class MainWindow : Window
         {
             usageQuery = null;
             UsageButton.IsEnabled = true;
+            if (Nav.SelectedIndex == 1) LoadSection();
+            await RefreshStatusAsync(false);
         }
     }
 
@@ -192,6 +204,86 @@ public partial class MainWindow : Window
         usageQuery?.Cancel();
         UsageOverlay.Visibility = Visibility.Collapsed;
         UsageCards.Children.Clear();
+    }
+
+    private void InitializeAppearance(EnvironmentPreferences preferences)
+    {
+        applyingAppearance = true;
+        StoragePath.Text = coordinator.Paths.RuntimeRoot;
+        closeToTray = preferences.CloseToTray;
+        TrayToggle.IsChecked = closeToTray;
+        OpacitySlider.Value = preferences.WallpaperOpacity;
+        BlurSlider.Value = preferences.WallpaperBlur;
+        FontSelector.SelectedIndex = preferences.FontFamily == "SimSun" ? 1 : 0;
+        applyingAppearance = false;
+        ApplyAppearance();
+        appearanceTimer.Tick += (_, _) => SaveAppearance();
+    }
+
+    private void ApplyAppearance()
+    {
+        Wallpaper.Opacity = OpacitySlider.Value;
+        Wallpaper.Effect = BlurSlider.Value > 0 ? new System.Windows.Media.Effects.BlurEffect { Radius = BlurSlider.Value } : null;
+        var font = new FontFamily(FontSelector.SelectedIndex == 1 ? "SimSun" : "Microsoft YaHei UI");
+        Application.Current.Resources["TextFont"] = font;
+        Application.Current.Resources["DisplayFont"] = font;
+        trayIcon?.SetFont(font.Source);
+    }
+
+    private void SaveAppearance()
+    {
+        appearanceTimer.Stop();
+        if (!persistMode) return;
+        try
+        {
+            EnvironmentPreferences.Update(coordinator.Paths, data =>
+            {
+                data.FontFamily = FontSelector.SelectedIndex == 1 ? "SimSun" : "Microsoft YaHei UI";
+                data.WallpaperOpacity = OpacitySlider.Value;
+                data.WallpaperBlur = BlurSlider.Value;
+                data.CloseToTray = closeToTray;
+            });
+        }
+        catch (Exception ex) { ShowToast("设置未保存，请重试。" + ex.Message, true); }
+    }
+
+    private void AppearanceChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (applyingAppearance || !persistMode) return;
+        Wallpaper.Opacity = OpacitySlider.Value;
+        Wallpaper.Effect = new System.Windows.Media.Effects.BlurEffect { Radius = BlurSlider.Value };
+        appearanceTimer.Stop();
+        appearanceTimer.Start();
+    }
+
+    private void FontChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (applyingAppearance || !persistMode) return;
+        ApplyAppearance();
+        SaveAppearance();
+    }
+
+    private void TrayChanged(object sender, RoutedEventArgs e)
+    {
+        closeToTray = TrayToggle.IsChecked == true;
+        SaveAppearance();
+    }
+
+    private void LoadNotices(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrEmpty(Notices.Text)) return;
+        foreach (var name in new[] { "WpfUiLicense.md", "WpfUiNotices.txt" })
+        {
+            using var file = Application.GetResourceStream(new Uri("Assets/" + name, UriKind.Relative)).Stream;
+            using var reader = new StreamReader(file);
+            Notices.Text += reader.ReadToEnd() + Environment.NewLine;
+        }
+    }
+
+    private void OpenStorage(object sender, RoutedEventArgs e)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(coordinator.Paths.RuntimeRoot) { UseShellExecute = true }); }
+        catch (Exception ex) { ShowToast(ex.Message, true); }
     }
 
     private string WallpaperPath => Path.Combine(coordinator.Paths.RuntimeRoot, "wallpaper.jpg");
@@ -274,7 +366,8 @@ public partial class MainWindow : Window
     {
         if (dialogCompletion is not null) CompleteDialog(false);
         CloseUsage();
-        if (exitRequested || previewOutput is not null)
+        if (appearanceTimer.IsEnabled) SaveAppearance();
+        if (exitRequested || previewOutput is not null || !closeToTray)
         {
             return;
         }
@@ -334,9 +427,136 @@ public partial class MainWindow : Window
         trayIcon?.Dispose();
     }
 
+        public static readonly DependencyProperty CardWidthProperty = DependencyProperty.Register(
+        nameof(CardWidth), typeof(double), typeof(MainWindow), new PropertyMetadata(375d));
+    public double CardWidth { get => (double)GetValue(CardWidthProperty); set => SetValue(CardWidthProperty, value); }
+    private readonly Dictionary<string, string> aliases = [];
+    private (string Id, long Login, long Config)[]? accountStamps;
+    private long lastDetailsStamp;
+    private string? homeLoginError;
+    private int pageRevision;
+    private bool closeToTray = true;
+    private bool applyingAppearance;
+    private readonly DispatcherTimer appearanceTimer = new() { Interval = TimeSpan.FromMilliseconds(380) };
+
+    private void ResizeCards(object sender, SizeChangedEventArgs e)
+    {
+        var width = Math.Max(340, e.NewSize.Width - 22);
+        CardWidth = Math.Floor(width / Math.Max(1, (int)(width / 390))) - 15;
+        PositionEmptyCard();
+    }
+
+    private void CardsMeasured(object sender, SizeChangedEventArgs e) => PositionEmptyCard();
+
+    private void PositionEmptyCard()
+    {
+        if (EmptyPanel is null) return;
+        EmptyPanel.Margin = ProfileCards.Items.Count == 0 ? new Thickness(0) :
+            CardScroll.ActualWidth >= 802 ? new Thickness(CardWidth + 14, 0, 0, 0) : new Thickness(0, Math.Max(282, ProfileCards.ActualHeight), 0, 0);
+    }
+
+    private void Navigate(object sender, SelectionChangedEventArgs e)
+    {
+        if (Nav.SelectedIndex < 0 || Pages == null) return;
+        var page = Nav.SelectedIndex;
+        if (page != 3) HistoryPage.Child = null;
+        if (page != 1) LeaveAccountsPage();
+        for (int i = 0; i < Pages.Children.Count; i++)
+            Pages.Children[i].Visibility = i == page ? Visibility.Visible : Visibility.Collapsed;
+        PageTitle.Text = new[] { "工作环境", "账号管理", "规则管理", "对话历史", "外观设置", "系统设置" }[page];
+        PageSubtitle.Text = new[] { "选择一个环境，继续工作", "取出后可登录新账号，再点「刷新账号」同步",
+            "为隔离环境分配规则文件、目录或共享模板", "搜索本机隔离环境的对话", "自定义工作区的背景与字体", "管理启动方式与本机存储" }[page];
+        NewProfileButton.Visibility = page is 0 or 2 ? Visibility.Visible : Visibility.Collapsed;
+        UsageButton.Visibility = page < 2 ? Visibility.Visible : Visibility.Collapsed;
+        UsageButton.Content = page == 1 ? "刷新额度" : "查询额度";
+        UsageButton.ToolTip = page == 1 ? "查询当前筛选结果里已分配环境的账号" : "查询各环境额度和用量";
+        RefreshButton.Visibility = page < 4 ? Visibility.Visible : Visibility.Collapsed;
+        RefreshButton.ToolTip = page == 1 ? "扫描个人空间和所有 ChatGPT 环境" : "刷新状态";
+        AccountRefreshLabel.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateAccountLayout();
+        LoadSection();
+        if (page == 0 && statusTimer.IsEnabled)
+        {
+            accountStamps = null;
+            _ = RefreshStatusAsync(false);
+        }
+    }
+
+    private Border Row(StackPanel parent, string title, string detail, FrameworkElement? action = null)
+    {
+        var content = new DockPanel();
+        if (action != null)
+        {
+            DockPanel.SetDock(action, Dock.Right);
+            action.VerticalAlignment = VerticalAlignment.Center;
+            content.Children.Add(action);
+        }
+        var copy = new StackPanel { Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+        copy.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, FontSize = 15,
+            TextWrapping = TextWrapping.Wrap });
+        copy.Children.Add(new TextBlock { Text = detail, Foreground = Brush("#536885"),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), LineHeight = 21 });
+        content.Children.Add(copy);
+        var row = new Border { Style = (Style)FindResource("Paper"), Child = content, Margin = new Thickness(0,0,6,12) };
+        parent.Children.Add(row);
+        return row;
+    }
+
+    private async void LoadSection(bool manualRefresh = false)
+    {
+        var revision = ++pageRevision;
+        try
+        {
+            if (Nav.SelectedIndex == 1)
+            {
+                await LoadAccountTableAsync(revision, manualRefresh);
+            }
+            else if (Nav.SelectedIndex == 2)
+            {
+                RulesPage.Children.Clear();
+                foreach (var card in environments.Where(c => !c.IsPersonal))
+                {
+                    var edit = new Button { Content = "编辑规则", Style = (Style)FindResource("SecondaryButton"),
+                        Height = 36, DataContext = card };
+                    edit.Click += Environment_Click;
+                    Row(RulesPage, card.Title, card.TertiaryValue, edit);
+                }
+                if (RulesPage.Children.Count == 0) Row(RulesPage, "尚无隔离环境", "点击右上角新建环境后即可设置规则。");
+                var templates = EnvironmentPreferences.Read(coordinator.Paths).RuleTemplates;
+                Row(RulesPage, $"共享模板  ·  {templates.Count}", templates.Count == 0
+                    ? "编辑环境规则时填写模板名称并保存，其他环境即可选用。" : string.Join("   /   ", templates.Values.Select(r => r.Name)));
+            }
+            else if (Nav.SelectedIndex == 3)
+            {
+                var first = environments.FirstOrDefault(c => !c.IsPersonal);
+                if (first == null) { HistoryPage.Child = new TextBlock { Text = "暂无隔离环境的本地对话。" }; return; }
+                var history = new HistoryWindow(coordinator, first.ProfileId!);
+                history.OpenRequested += async id =>
+                {
+                    var card = environments.FirstOrDefault(c => c.ProfileId == id);
+                    if (card != null) await TryLaunchAsync(card);
+                };
+                HistoryPage.Child = history;
+            }
+        }
+        catch (Exception ex)
+        {
+            if (revision != pageRevision) return;
+            if (Nav.SelectedIndex == 1) ShowAccountError(ex.Message);
+            else ShowToast(ex.Message, true);
+        }
+    }
+
     private async void SwitchAccount_Click(object sender, RoutedEventArgs e)
     {
         if (isBusy || sender is not FrameworkElement { DataContext: ProfileCardViewModel card }) return;
+        await SwitchAsync(card);
+    }
+
+    private async Task SwitchAsync(ProfileCardViewModel card, AccountEntry? requested = null, bool release = false,
+        string[]? keep = null, string? previous = null)
+    {
+        if (isBusy) return;
         if (usageQuery != null) { ShowToast("请先结束额度查询。", true); return; }
         SetBusy(true, null);
         var launch = false;
@@ -344,11 +564,29 @@ public partial class MainWindow : Window
         {
             accountTarget = card.IsPersonal ? AccountVault.Personal : card.ProfileId!;
             var vault = await Task.Run(coordinator.ListAccounts);
+            switchRoots = await Task.Run(() => ProcessInventory.ClassifyChatGptRoots(coordinator.Paths));
             if (!IsVisible || exitRequested) return;
-            if (vault.Blocked.TryGetValue(accountTarget, out var reason)) throw new InvalidOperationException(reason);
-            accountList = vault;
             var current = vault.Accounts.SingleOrDefault(a => a.EnvironmentId == accountTarget);
-            DialogTitleText.Text = "切换账号";
+            if (keep != null && (current != null || keep.Any(id => !vault.Accounts.Any(a =>
+                a.EnvironmentId == id && a.Fingerprint == previous))))
+                throw new InvalidOperationException("登录又发生了变化，已取消本次分配。");
+            if (vault.Blocked.TryGetValue(accountTarget, out var reason))
+            {
+                if (!release && BeginConflictResolution(accountTarget, requested, vault.EnvironmentLogins())) return;
+                throw new InvalidOperationException(reason);
+            }
+            pendingAssignment = null;
+            UpdateAccountWarning();
+            accountList = vault;
+            if (requested != null)
+            {
+                var actual = vault.Accounts.Where(a => a.Fingerprint == requested.Fingerprint).ToArray();
+                if (actual.Length != 1 || actual[0].EnvironmentId != requested.EnvironmentId ||
+                    (release && current?.Fingerprint != requested.Fingerprint) ||
+                    (!release && !vault.CanAssign(actual[0])))
+                    throw new InvalidOperationException("账号所在环境或状态已变化，请刷新。");
+            }
+            DialogTitleText.Text = release ? "取出账号" : "切换账号";
             DialogCard.Width = 510;
             DialogIconTile.Background = Brush("#EAF2FF");
             DialogIcon.Stroke = Brush("#2259CF");
@@ -356,14 +594,20 @@ public partial class MainWindow : Window
             ParallelHint.Visibility = Visibility.Collapsed;
             DialogTarget.Visibility = Visibility.Collapsed;
             AccountPanel.Visibility = Visibility.Visible;
-            CurrentAccount.Text = $"{card.Title}    ·    {current?.Alias ?? "未登录"}";
+            CurrentAccount.Text = requested == null
+                ? $"{card.Title}    ·    {(current == null ? "未登录" : vault.DisplayName(current))}"
+                : release ? $"{requested.Name}    →    账号库" : $"{requested.Name}    →    {card.Title}";
             CurrentAccount.ToolTip = CurrentAccount.Text;
-            foreach (var a in vault.Accounts.Where(x => x != current))
+            AccountChoices.Visibility = requested == null ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var a in vault.Accounts.Where(x => x != current && !release && vault.CanAssign(x) &&
+                (requested == null || x.Fingerprint == requested.Fingerprint)))
             {
                 var location = a.EnvironmentId is null ? "账号库" : vault.Names[a.EnvironmentId];
-                AccountChoices.Items.Add(new ComboBoxItem { Content = $"{a.Alias}   ·   {location}", Tag = a.Fingerprint });
+                AccountChoices.Items.Add(new ComboBoxItem { Content = $"{vault.DisplayName(a)}   ·   {location}", Tag = a.Fingerprint });
             }
-            if (current != null) AccountChoices.Items.Add(new ComboBoxItem { Content = "存回账号库，留空此环境" });
+            if (requested != null && !release && AccountChoices.Items.Count == 0) throw new InvalidOperationException("账号已变化，请刷新。");
+            if ((requested == null || release) && current != null)
+                AccountChoices.Items.Add(new ComboBoxItem { Content = "取出到账号库，留空此环境" });
             DialogCancel.Content = "取消";
             DialogConfirm.Background = Brush("#2259CF");
             LaunchAfterSwitch.IsChecked = false;
@@ -377,14 +621,49 @@ public partial class MainWindow : Window
             }
             if (!await ShowConfirmationAsync() || AccountChoices.SelectedItem is not ComboBoxItem option) return;
             var key = option.Tag as string;
-            await Task.Run(() => coordinator.SwitchAccount(vault, key, accountTarget));
-            launch = key != null && LaunchAfterSwitch.IsChecked == true && IsVisible;
-            ShowToast(key == null ? "账号已加密存回本机" : "已切换登录文件，实际登录状态以 Codex 为准", false);
+            var moved = vault.Accounts.FirstOrDefault(a => a.Fingerprint == key);
+            var startAfter = key != null && LaunchAfterSwitch.IsChecked == true;
+            AccountPanel.Visibility = Visibility.Collapsed;
+            if (switchTargets.Count > 0)
+            {
+                await Task.Run(() => coordinator.ValidateSwitchTargets(vault, moved?.EnvironmentId, accountTarget, switchTargets));
+                foreach (var (id, process) in switchTargets)
+                {
+                    if (!IsVisible || exitRequested) return;
+                    var name = vault.Names[id];
+                    ShowToast($"正在关闭「{name}」…", false);
+                    if (!await CloseConfirmedAsync(id == AccountVault.Personal ? null : id, name, process))
+                    {
+                        ShowToast("操作已取消，账号未变更。已退出的窗口可手动启动。", false);
+                        return;
+                    }
+                }
+            }
+            if (!IsVisible || exitRequested) return;
+            await Task.Run(() => coordinator.SwitchAccount(vault, key, accountTarget, keep, previous));
+            launch = startAfter && IsVisible && !exitRequested;
+            accountStamps = null;
+            if (moved?.EnvironmentId is { } origin)
+            {
+                aliases.Remove(origin);
+                usageByEnvironment.Invalidate(origin);
+            }
+            usageByEnvironment.Invalidate(accountTarget);
+            aliases.Remove(accountTarget);
+            if (moved != null) aliases[accountTarget] = vault.DisplayName(moved);
+            var loginPath = card.IsPersonal ? coordinator.Paths.PersonalAuth : coordinator.CreateProfileScope(accountTarget).Paths.CompanyAuth;
+            usageByEnvironment.Track(accountTarget, File.Exists(loginPath) ? File.GetLastWriteTimeUtc(loginPath).Ticks : 0);
+            ShowToast(launch ? $"换号成功，正在启动「{card.Title}」…" :
+                key == null ? "已取出到账号库，该环境可以登录新账号" :
+                current != null ? "已分配，目标环境原账号已存回账号库" : "已分配到所选环境", false);
         }
         catch (Exception ex) { ShowToast(ex.Message, true); }
         finally
         {
             accountList = null;
+            switchRoots = [];
+            switchTargets = [];
+            SwitchWarning.Visibility = Visibility.Collapsed;
             AccountChoices.Items.Clear();
             CurrentAccount.Text = "";
             CurrentAccount.ToolTip = null;
@@ -392,9 +671,10 @@ public partial class MainWindow : Window
             DialogCard.Width = 418;
             DialogConfirm.IsEnabled = true;
             SetBusy(false, null);
-            await RefreshStatusAsync(false);
+            if (!launch) await RefreshStatusAsync(false);
         }
-        if (launch) await TryLaunchAsync(card);
+        if (launch) await TryLaunchAsync(card, afterSwitch: true);
+        if (Nav.SelectedIndex == 1) LoadSection();
     }
 
     private void AccountChoiceChanged(object sender, SelectionChangedEventArgs e)
@@ -403,20 +683,70 @@ public partial class MainWindow : Window
         var account = vault.Accounts.SingleOrDefault(a => a.Fingerprint == item.Tag as string);
         var source = account?.EnvironmentId;
         var current = vault.Accounts.SingleOrDefault(a => a.EnvironmentId == accountTarget);
-        DialogConfirm.Content = account == null ? "存回账号库" : "确认切换";
+        DialogConfirm.IsEnabled = true;
+        try
+        {
+            switchTargets = ProcessInventory.SelectSwitchTargets(switchRoots, source, accountTarget);
+        }
+        catch (InvalidOperationException error)
+        {
+            switchTargets = [];
+            DialogConfirm.IsEnabled = false;
+            DialogConfirm.Content = "暂不可切换";
+            LaunchAfterSwitch.Visibility = SwitchWarning.Visibility = Visibility.Collapsed;
+            DialogBodyText.Text = error.Message;
+            return;
+        }
+        var closing = switchTargets.Count != 0;
+        var restart = switchTargets.ContainsKey(accountTarget);
+        SwitchWarning.Visibility = closing ? Visibility.Visible : Visibility.Collapsed;
+        SwitchWarningText.Text = closing
+            ? $"将关闭 {string.Join("、", switchTargets.Keys.Select(id => $"「{vault.Names[id]}」"))} 的 Codex。正在执行的任务可能中断，请先保存工作。"
+            : "";
         LaunchAfterSwitch.Visibility = account == null ? Visibility.Collapsed : Visibility.Visible;
+        LaunchAfterSwitch.Content = restart ? $"切换后重启「{vault.Names[accountTarget]}」" : $"切换后启动「{vault.Names[accountTarget]}」";
+        LaunchAfterSwitch.IsChecked = account != null && closing;
+        UpdateSwitchButton();
         var message = source != null ? $"切换后「{vault.Names[source]}」将留空。" : "";
-        if (current != null) message += "当前账号将加密存回本机账号库。";
-        message += "聊天记录和规则保留在各自环境。请先关闭相关 Codex 和命令行会话。";
+        if (current != null) message += $"「{vault.Names[accountTarget]}」中的 {vault.DisplayName(current)} 将加密存回账号库。";
+        if (account == null) message += "取出后可在该环境登录新账号。";
+        if (message.Length > 0) message += "\n";
+        message += "聊天记录和规则留在原环境。请先退出共用登录的命令行会话。";
         if (accountTarget == AccountVault.Personal || source == AccountVault.Personal)
             message += "此操作会改变个人空间及共用该登录的客户端。";
         DialogBodyText.Text = message;
     }
 
+    private void LaunchAfterSwitch_Click(object sender, RoutedEventArgs e) => UpdateSwitchButton();
+
+    private void UpdateSwitchButton()
+    {
+        var closing = switchTargets.Count != 0;
+        DialogConfirm.Content = LaunchAfterSwitch.Visibility != Visibility.Visible
+            ? (closing ? "关闭并取出" : "确认取出")
+            : LaunchAfterSwitch.IsChecked == true
+                ? (switchTargets.ContainsKey(accountTarget) ? "切换并重启" : "切换并启动")
+                : (closing ? "关闭并切换" : "确认切换");
+    }
+
+    private async Task<bool> CloseConfirmedAsync(string? id, string name, ChatGptProcessSnapshot target)
+    {
+        if (await Task.Run(() => coordinator.CloseEnvironmentAsync(id, target, false))) return true;
+        if (!await ShowCloseDialogAsync(name, target.ProcessId, true)) return false;
+        if (!await Task.Run(() => coordinator.CloseEnvironmentAsync(id, target, true)))
+            throw new InvalidOperationException("未能确认进程退出，请刷新状态。");
+        return true;
+    }
+
     private async void CloseEnvironment_Click(object sender, RoutedEventArgs e)
     {
-        if (isBusy || (sender as FrameworkElement)?.DataContext is not ProfileCardViewModel { IsRunning: true } card)
-            return;
+        if (sender is FrameworkElement { DataContext: ProfileCardViewModel card })
+            await CloseEnvironmentAsync(card);
+    }
+
+    private async Task CloseEnvironmentAsync(ProfileCardViewModel card)
+    {
+        if (isBusy || !card.IsRunning) return;
         SetBusy(true, null);
         try
         {
@@ -426,12 +756,7 @@ public partial class MainWindow : Window
             if (target is null) throw new InvalidOperationException("环境已退出或无法核实进程归属。");
             if (!await ShowCloseDialogAsync(card.Title, target.ProcessId, false)) return;
 
-            if (!await Task.Run(() => coordinator.CloseEnvironmentAsync(id, target, false)))
-            {
-                if (!await ShowCloseDialogAsync(card.Title, target.ProcessId, true)) return;
-                if (!await Task.Run(() => coordinator.CloseEnvironmentAsync(id, target, true)))
-                    throw new InvalidOperationException("未能确认进程退出，请刷新状态。");
-            }
+            if (!await CloseConfirmedAsync(id, card.Title, target)) return;
             ShowToast($"{card.Title} 已关闭", false);
         }
         catch (Exception ex) { ShowToast(ex.Message, true); }
@@ -458,7 +783,7 @@ public partial class MainWindow : Window
         await TryLaunchAsync(card);
     }
 
-    private async Task TryLaunchAsync(ProfileCardViewModel card)
+    private async Task TryLaunchAsync(ProfileCardViewModel card, bool afterSwitch = false)
     {
         if (isBusy)
         {
@@ -482,14 +807,14 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            ShowToast(exception.Message, true);
+            ShowToast(afterSwitch ? $"账号已切换，启动失败。{exception.Message}" : exception.Message, true);
         }
         finally
         {
             SetBusy(false, null);
         }
 
-        if (outcome is not null && !outcome.BlockedByOtherChannel)
+        if (afterSwitch || outcome is not null && !outcome.BlockedByOtherChannel)
         {
             await RefreshStatusAsync(false);
         }
@@ -497,7 +822,7 @@ public partial class MainWindow : Window
         if (outcome?.BlockedByOtherChannel == true && await ShowParallelDialogAsync(card.Title))
         {
             ParallelToggle.IsChecked = true;
-            if (ParallelToggle.IsChecked == true) await TryLaunchAsync(card);
+            if (ParallelToggle.IsChecked == true) await TryLaunchAsync(card, afterSwitch);
         }
     }
 
@@ -537,23 +862,37 @@ public partial class MainWindow : Window
     private async void NewProfileButton_Click(object sender, RoutedEventArgs e) =>
         await OpenSetupWindowAsync(null);
 
-    private async void RefreshButton_Click(object sender, RoutedEventArgs e) =>
+    private async void RefreshButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (Nav.SelectedIndex == 1)
+        {
+            if (!readingAccounts && !isBusy && usageQuery == null) LoadSection(true);
+            return;
+        }
         await RefreshStatusAsync(true);
+        LoadSection();
+    }
 
     private async Task RefreshStatusAsync(bool notify)
     {
-        if (isBusy)
+        if (isBusy) return;
+        if (refreshing)
         {
+            if (notify) refreshRequested = true;
             return;
         }
-
+        refreshing = true;
         try
         {
             var status = await Task.Run(coordinator.GetStatus);
+            if (isBusy) return;
+            if (Nav.SelectedIndex == 0 && usageQuery == null && previewOutput == null)
+                await RefreshHomeLoginsAsync(status, notify);
+            if (isBusy) return;
             RenderStatus(status);
-            if (notify)
+            if (notify && Nav.SelectedIndex == 0 && homeLoginError == null && usageQuery == null)
             {
-                ShowToast("运行状态与隔离边界已刷新。", false);
+                ShowToast("环境与账号已刷新。", false);
             }
         }
         catch (Exception exception)
@@ -565,6 +904,64 @@ public partial class MainWindow : Window
                 ShowToast(exception.Message, true);
             }
         }
+        finally
+        {
+            refreshing = false;
+            if (refreshRequested)
+            {
+                refreshRequested = false;
+                if (Nav.SelectedIndex == 0) await RefreshStatusAsync(true);
+            }
+        }
+    }
+
+    private bool refreshing;
+    private bool refreshRequested;
+
+    private static long LastChange(string file) =>
+        File.Exists(file) ? File.GetLastWriteTimeUtc(file).Ticks : 0;
+
+    private async Task RefreshHomeLoginsAsync(RuntimeStatus status, bool force)
+    {
+        var paths = coordinator.Paths;
+        var stamps = status.ManagedProfiles.Where(p => p.Registration.AuthMode == ProfileAuthMode.ChatGptAccount)
+            .Select(p =>
+            {
+                var scope = paths.CreateProfileScope(p.Registration.ProfileDirectoryName);
+                return (p.Registration.ProfileId, LastChange(scope.CompanyAuth), LastChange(scope.CompanyConfig));
+            })
+            .Prepend((AccountVault.Personal, LastChange(paths.PersonalAuth), LastChange(paths.PersonalConfig)))
+            .ToArray();
+        var detailsStamp = LastChange(paths.AccountDirectoryFile);
+        if (!force && accountStamps != null && lastDetailsStamp == detailsStamp && accountStamps.SequenceEqual(stamps))
+            return;
+        var version = pageRevision;
+        try
+        {
+            var logins = await Task.Run(() => coordinator.ListAccounts().EnvironmentLogins());
+            if (version != pageRevision || isBusy) return;
+            ApplyLoginNames(logins);
+            accountStamps = stamps;
+            lastDetailsStamp = detailsStamp;
+            homeLoginError = null;
+        }
+        catch (Exception ex)
+        {
+            if (version != pageRevision || isBusy) return;
+            if (force || homeLoginError != ex.Message) ShowToast("账号识别失败：" + ex.Message, true);
+            homeLoginError = ex.Message;
+            aliases.Clear();
+            accountStamps = null;
+        }
+    }
+
+    private void ApplyLoginNames(IReadOnlyDictionary<string, (string Fingerprint, string Name)> logins)
+    {
+        aliases.Clear();
+        var duplicateKeys = logins.Values.GroupBy(x => x.Fingerprint)
+            .Where(g => g.Skip(1).Any()).Select(g => g.Key).ToHashSet();
+        foreach (var (id, login) in logins)
+            aliases[id] = duplicateKeys.Contains(login.Fingerprint) ? $"{login.Name}  ·  重复登录" : login.Name;
     }
 
     private void RenderStatus(RuntimeStatus status)
@@ -576,12 +973,26 @@ public partial class MainWindow : Window
         };
         cards.AddRange(status.ManagedProfiles.Select((profile, index) =>
             CreateManagedCard(profile, status.Package, index, prefs)));
+        foreach (var card in cards)
+        {
+            var id = card.ProfileId ?? AccountVault.Personal;
+            var login = card.IsPersonal ? coordinator.Paths.PersonalAuth :
+                coordinator.Paths.CreateProfileScope(status.ManagedProfiles.First(p => p.Registration.ProfileId == id).Registration.ProfileDirectoryName).CompanyAuth;
+            var stamp = LastChange(login);
+            usageByEnvironment.Track(id, stamp);
+            card.AccountText = aliases.GetValueOrDefault(id) ?? (card.AccountVisibility == Visibility.Visible
+                ? stamp == 0 ? "未登录" : "暂未识别登录" : card.SecondaryValue);
+            card.Usage = usageByEnvironment.Get(id);
+            card.QuotaText = card.Usage is not { } usage ? "剩余额度     ·     待查询" :
+                usage.Windows.Length == 0 ? usage.Summary : $"{usage.Plan}   剩余额度   ·   {usage.CheckedAt:HH:mm} 更新";
+        }
         environments = cards;
+        UpdateAccountRunningStates();
         FilterEnvironments();
 
         PackageVersionText.Text = status.Package is null
             ? "未找到 Codex"
-            : $"Codex  {status.Package.PackageVersion}  ·  x64";
+            : $"Codex  {status.Package.PackageVersion}";
         PackageVersionText.ToolTip = status.Package?.ExecutablePath;
 
         var readyCount = status.ManagedProfiles.Count(profile =>
@@ -607,14 +1018,17 @@ public partial class MainWindow : Window
         var query = SearchBox.Text.Trim();
         SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var visible = environments.Where(card =>
-            $"{card.Title} {card.SecondaryValue} {card.TertiaryValue} {card.Eyebrow}"
+            $"{card.Title} {card.AccountText} {card.SecondaryValue} {card.TertiaryValue} {card.Eyebrow}"
                 .Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
-        ProfileCards.ItemsSource = visible;
+        if (ProfileCards.ItemsSource is not ProfileCardViewModel[] old || !old.Select(CardKey).SequenceEqual(visible.Select(CardKey)))
+            ProfileCards.ItemsSource = visible;
+        static object CardKey(ProfileCardViewModel c) => (c.IdentityKey, c.Title, c.AccountText, c.SecondaryValue, c.TertiaryValue, c.StatusText, c.ActionText, c.Usage, c.AccentBrush.ToString(), c.Eyebrow);
+        PositionEmptyCard();
         var empty = visible.Length == 0;
         EmptyPanel.Visibility = empty || environments.Count == 1 && query.Length == 0
             ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Text = empty ? "没有匹配的环境" : "添加第一个隔离环境";
-        EmptyDetail.Text = empty ? "试试环境名称、账号备注或规则目录。" : "每个环境可以单独登录 ChatGPT，使用自己的规则库和配置。";
+        EmptyDetail.Text = empty ? "试试环境名称、账号备注或规则目录。" : "独立登录 ChatGPT，单独管理规则与对话。";
         EmptyAction.Content = empty ? "清空搜索" : "＋  添加环境";
         RowSummary.Text = query.Length == 0 ? $"共 {environments.Count} 个环境" : $"找到 {visible.Length} 个环境，共 {environments.Count} 个";
     }
@@ -635,7 +1049,7 @@ public partial class MainWindow : Window
             IsRunning = running,
             Eyebrow = "默认 · ChatGPT",
             Title = "个人空间",
-            Description = "主账号与默认 Codex Home；多开器不会改写这里的认证或配置。",
+            Description = "默认 Codex 工作区，切换账号会影响共用登录的客户端。",
             StatusText = running ? "运行中" : "未运行",
             PrimaryLabel = "AUTHENTICATION",
             PrimaryValue = "ChatGPT Account",
@@ -729,6 +1143,8 @@ public partial class MainWindow : Window
         isBusy = busy;
         busyIdentity = identity;
         ProfileCards.IsEnabled = !busy;
+        AccountsPage.IsEnabled = !busy;
+        UsageButton.IsEnabled = !busy && usageQuery == null;
         EmptyAction.IsEnabled = !busy;
         RefreshButton.IsEnabled = !busy;
         NewProfileButton.IsEnabled = !busy;
@@ -837,24 +1253,28 @@ public partial class MainWindow : Window
         ParallelSummaryText.Foreground = Brush(ParallelToggle.IsChecked == true ? "#2259CF" : "#60718B");
     }
 
-    private async void Environment_Click(object sender, RoutedEventArgs e)
+    private void Environment_Click(object sender, RoutedEventArgs e)
     {
         if (isBusy || sender is not FrameworkElement { DataContext: ProfileCardViewModel { ProfileId: { } id } card }) return;
-        statusTimer.Stop();
         try
         {
-            var window = new EnvironmentWindow(coordinator.CreateProfileScope(id), id, card.Title) { Owner = this };
-            window.ShowDialog();
-            await RefreshStatusAsync(false);
-            if (window.LaunchId is { } target)
+            var editor = new EnvironmentWindow(coordinator.CreateProfileScope(id), id, card.Title);
+            editor.Finished += async target =>
             {
-                var selected = environments.FirstOrDefault(x => x.ProfileId == target);
-                if (selected != null) await TryLaunchAsync(selected);
-                else ShowToast("来源环境已移除。", true);
-            }
+                Drawer.Visibility = Visibility.Collapsed;
+                DrawerContent.Child = null;
+                WorkspaceContent.IsEnabled = true;
+                statusTimer.Start();
+                await RefreshStatusAsync(false);
+                LoadSection();
+                if (target != null) await TryLaunchAsync(card);
+            };
+            statusTimer.Stop();
+            WorkspaceContent.IsEnabled = false;
+            DrawerContent.Child = editor;
+            Drawer.Visibility = Visibility.Visible;
         }
         catch (Exception ex) { ShowToast(ex.Message, true); }
-        finally { statusTimer.Start(); }
     }
 
     private async Task<bool> OpenSetupWindowAsync(string? profileId)
@@ -873,6 +1293,7 @@ public partial class MainWindow : Window
             };
             window.ShowDialog();
             await RefreshStatusAsync(false);
+            if (Nav.SelectedIndex == 2) LoadSection();
             return window.Completed;
         }
         finally

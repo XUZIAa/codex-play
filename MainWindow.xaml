@@ -1,12 +1,12 @@
-<Window xml:lang="zh-CN" FontFamily="{StaticResource TextFont}" Foreground="#172B46" x:Class="CodexChannelLauncher.MainWindow"
+<ui:FluentWindow xmlns:ui="clr-namespace:Wpf.Ui.Controls;assembly=Wpf.Ui" xml:lang="zh-CN" FontFamily="{DynamicResource TextFont}" Foreground="#172B46" x:Class="CodexChannelLauncher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="Codex 多开器"
+        Title="Codex Play"
         Width="1180"
-        Height="610"
-        MinWidth="1040"
-        MinHeight="480"
+        Height="754"
+        MinWidth="820"
+        MinHeight="580"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize"
@@ -15,7 +15,7 @@
         SnapsToDevicePixels="True"
         SourceInitialized="Window_SourceInitialized">
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="58"
+        <shell:WindowChrome CaptionHeight="44"
                             ResizeBorderThickness="6"
                             GlassFrameThickness="0"
                             CornerRadius="9"
@@ -66,171 +66,279 @@
                    RenderOptions.BitmapScalingMode="HighQuality"/>
             <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="58" />
+                    <RowDefinition Height="44" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" Background="{StaticResource CardSurfaceBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
-                    <Grid Margin="20,0,14,0" Background="Transparent">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                <ui:TitleBar Title="" Height="44" Background="White" ShowMaximize="True"/>
+<Grid Grid.Row="1" x:Name="WorkspaceContent" SizeChanged="WorkspaceContent_SizeChanged">
+<Grid.ColumnDefinitions><ColumnDefinition x:Name="SidebarColumn" Width="198"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<Border x:Name="Sidebar" Background="#FAFFFFFF" BorderBrush="#DFE6F1" BorderThickness="0,1,1,0" Padding="14,20,14,16">
+<DockPanel>
+ <StackPanel x:Name="SidebarBrand" DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,32">
+  <Border Width="35" Height="35" Background="#2259CF" CornerRadius="10"><ui:SymbolIcon Symbol="Code24" Foreground="White" FontSize="22"/></Border>
+  <TextBlock x:Name="SidebarTitle" Text="Codex Play" FontWeight="Bold" FontSize="18" VerticalAlignment="Center" Margin="10,0,0,0"/>
+ </StackPanel>
+ <StackPanel x:Name="SidebarFooter" DockPanel.Dock="Bottom" Margin="11,0,0,0">
+  <TextBlock Text="Codex Play   2.0" FontWeight="SemiBold" FontSize="13"/>
+  <TextBlock x:Name="PackageVersionText" ToolTipService.ShowDuration="12000" Margin="0,5,0,0" Style="{StaticResource MetricCaption}" TextTrimming="CharacterEllipsis"/>
+ </StackPanel>
+ <ListBox x:Name="Nav" SelectionChanged="Navigate" Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+ <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+ <Setter Property="Foreground" Value="#455570"/><Setter Property="Cursor" Value="Hand"/>
+ <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+ <Border x:Name="Tab" Background="Transparent" CornerRadius="9" Height="44" Margin="0,2" Padding="14,0"><ContentPresenter VerticalAlignment="Center"/></Border>
+ <ControlTemplate.Triggers>
+ <DataTrigger Binding="{Binding Tag,RelativeSource={RelativeSource AncestorType=ListBox}}" Value="Compact">
+  <Setter TargetName="Tab" Property="Height" Value="56"/><Setter TargetName="Tab" Property="Padding" Value="0"/>
+ </DataTrigger>
+ <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="Background" Value="#F2F5FA"/></Trigger>
+ <Trigger Property="IsSelected" Value="True"><Setter TargetName="Tab" Property="Background" Value="#EAF1FF"/><Setter Property="Foreground" Value="#1856CC"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+ </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+ </Style></ListBox.ItemContainerStyle>
+ <ListBoxItem><StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Grid24" FontSize="19"/><TextBlock Text="环境管理" Margin="13,0,0,0" VerticalAlignment="Center"/></StackPanel></ListBoxItem>
+<ListBoxItem><StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="People24" FontSize="19"/><TextBlock Text="账号管理" Margin="13,0,0,0" VerticalAlignment="Center"/></StackPanel></ListBoxItem>
+<ListBoxItem><StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="BookOpen24" FontSize="19"/><TextBlock Text="规则管理" Margin="13,0,0,0" VerticalAlignment="Center"/></StackPanel></ListBoxItem>
+<ListBoxItem><StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="History24" FontSize="19"/><TextBlock Text="对话历史" Margin="13,0,0,0" VerticalAlignment="Center"/></StackPanel></ListBoxItem>
+<ListBoxItem><StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="PaintBrush24" FontSize="19"/><TextBlock Text="外观设置" Margin="13,0,0,0" VerticalAlignment="Center"/></StackPanel></ListBoxItem>
+<ListBoxItem><StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="Settings24" FontSize="19"/><TextBlock Text="系统设置" Margin="13,0,0,0" VerticalAlignment="Center"/></StackPanel></ListBoxItem>
+ </ListBox>
+</DockPanel></Border>
+<DockPanel x:Name="PageBody" Grid.Column="1" Margin="28,20,24,20">
+ <DockPanel DockPanel.Dock="Top" Margin="0,0,0,22">
+  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+   <Button x:Name="RefreshButton" Style="{StaticResource SecondaryButton}" Padding="13,0" Height="38" Click="RefreshButton_Click" ToolTip="刷新状态">
+    <StackPanel Orientation="Horizontal"><ui:SymbolIcon Symbol="ArrowClockwise24" FontSize="17"/>
+     <TextBlock x:Name="AccountRefreshLabel" Text="刷新账号" VerticalAlignment="Center" Margin="7,0,0,0" Visibility="Collapsed"/>
+    </StackPanel>
+   </Button>
+   <Button x:Name="UsageButton" Style="{StaticResource SecondaryButton}" Content="查询额度" Height="38" Margin="10,0,0,0" Click="QueryUsage_Click"/>
+   <Button x:Name="NewProfileButton" Style="{StaticResource PrimaryButton}" Content="＋ 新建环境" Height="38" Margin="10,0,0,0" Click="NewProfileButton_Click"/>
+  </StackPanel>
+  <StackPanel><TextBlock x:Name="PageTitle" FontSize="25" FontWeight="Bold"/>
+  <TextBlock x:Name="PageSubtitle" FontSize="13" Foreground="#465A76" Margin="0,6,10,0" TextTrimming="CharacterEllipsis"/></StackPanel>
+ </DockPanel>
+ <Grid x:Name="Pages">
+ <DockPanel>
+ <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+ <TextBlock x:Name="RowSummary" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,8,0" Foreground="#425875"/>
+ <Grid MaxWidth="380" HorizontalAlignment="Left">
+ <TextBox x:Name="SearchBox" Width="320" Height="40" Style="{StaticResource InputTextBox}" Padding="40,0,14,0" TextChanged="SearchChanged"/>
+ <ui:SymbolIcon Symbol="Search24" HorizontalAlignment="Left" Margin="13,0" FontSize="17" Foreground="#637793" IsHitTestVisible="False"/>
+ <TextBlock x:Name="SearchHint" Text="搜索环境、账号或规则" Margin="40,0,0,0" VerticalAlignment="Center" Foreground="#687B96" IsHitTestVisible="False"/>
+ </Grid></DockPanel>
+ <TextBlock DockPanel.Dock="Bottom" x:Name="IsolationStateText" Margin="0,12,0,0" FontSize="12" TextTrimming="CharacterEllipsis"/>
+ <ScrollViewer x:Name="CardScroll" SizeChanged="ResizeCards" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+ <Grid>
+ <ItemsControl x:Name="ProfileCards" VerticalAlignment="Top" SizeChanged="CardsMeasured">
+ <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+ <ItemsControl.ItemTemplate><DataTemplate>
+ <Border Width="{Binding CardWidth, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}" Style="{StaticResource Paper}" Padding="20" Margin="0,0,14,14">
+ <StackPanel>
+ <DockPanel>
+ <Border DockPanel.Dock="Right" Background="{Binding StatusBackgroundBrush}" Padding="10,5" CornerRadius="12" VerticalAlignment="Center"><TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusBrush}" FontSize="12"/></Border>
+ <Border Width="42" Height="42" Background="{Binding AccentSoftBrush}" CornerRadius="12" Margin="0,0,12,0"><TextBlock Text="{Binding IconGlyph}" Foreground="{Binding AccentBrush}" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+ <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+ <TextBlock Text="{Binding Eyebrow}" Style="{StaticResource MetricCaption}" Margin="0,3,0,0"/></StackPanel>
+ </DockPanel>
+ <TextBlock Text="{Binding AccountText}" ToolTip="{Binding AccountText}" Margin="0,17,0,6" TextTrimming="CharacterEllipsis"/>
+ <TextBlock Text="{Binding TertiaryValue,StringFormat=规则   {0}}" ToolTip="{Binding TertiaryValue}" FontSize="12" Foreground="#60718B" TextTrimming="CharacterEllipsis"/>
+ <Border Background="#F5F8FD" CornerRadius="10" Padding="12,10" Margin="0,15,0,16" MinHeight="60">
+ <StackPanel VerticalAlignment="Center"><TextBlock FontSize="12" Text="{Binding QuotaText}" Foreground="#516580" TextTrimming="CharacterEllipsis" ToolTip="{Binding QuotaText}"/>
+ <ItemsControl ItemsSource="{Binding Limits}"><ItemsControl.ItemTemplate><DataTemplate>
+ <DockPanel Margin="0,6,0,0" ToolTip="{Binding Reset}"><TextBlock Width="62" Text="{Binding Label}" FontSize="12"/><TextBlock DockPanel.Dock="Right" Foreground="#637793" FontSize="11" Text="{Binding Reset}"/><TextBlock DockPanel.Dock="Right" Width="48" TextAlignment="Right" Text="{Binding Remaining,StringFormat={}{0:0.#}%}" FontSize="12"/>
+ <ProgressBar Minimum="0" Maximum="100" Height="5" Value="{Binding Remaining,Mode=OneWay}" VerticalAlignment="Center" Foreground="#326DE4" Background="#DBE5F7"/></DockPanel>
+ </DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border>
+ <DockPanel>
+ <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Padding="10,0" Height="36" Content="•••" Margin="8,0,0,0" Click="BackgroundMenu_Click" ToolTip="更多操作">
+ <Button.ContextMenu><ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+ <MenuItem Header="编辑规则" Visibility="{Binding SettingsVisibility}" Click="Environment_Click"/>
+ <MenuItem Header="配置与快照" Visibility="{Binding SettingsVisibility}" Click="ProfileSettingsButton_Click"/>
+ <MenuItem Header="关闭环境" IsEnabled="{Binding IsRunning}" Click="CloseEnvironment_Click"/>
+ </ContextMenu></Button.ContextMenu></Button>
+ <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Padding="12,0" Height="36" Content="切换账号" Click="SwitchAccount_Click" Margin="8,0,0,0" Visibility="{Binding AccountVisibility}"/>
+ <Button Style="{StaticResource PrimaryButton}" Padding="6,0" Height="36" Content="{Binding ActionText}" Click="ProfileLaunchButton_Click"/>
+ </DockPanel>
+ </StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+ <Border x:Name="EmptyPanel" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Width="{Binding CardWidth, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}" MinHeight="266" Background="#EBFFFFFF" CornerRadius="15" BorderBrush="#C8D7F1" BorderThickness="1" Padding="20">
+ <StackPanel VerticalAlignment="Center"><Border HorizontalAlignment="Center" CornerRadius="14" Background="#EAF1FF" Width="44" Height="44" Margin="0,0,0,15"><ui:SymbolIcon Symbol="Add24" Foreground="#2259CF" FontSize="22"/></Border><TextBlock x:Name="EmptyText" HorizontalAlignment="Center" FontWeight="Bold"/><TextBlock x:Name="EmptyDetail" TextWrapping="Wrap" TextAlignment="Center" Foreground="#546884" FontSize="13" HorizontalAlignment="Center" Margin="0,8,0,14"/><Button x:Name="EmptyAction" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center" Click="EmptyAction_Click"/></StackPanel></Border>
+ </Grid></ScrollViewer></DockPanel>
+<Grid x:Name="AccountsPage">
+ <Grid.RowDefinitions>
+  <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+ </Grid.RowDefinitions>
+ <DockPanel x:Name="AccountFilters" Margin="0,0,0,14">
+  <ComboBox x:Name="AccountFilter" DockPanel.Dock="Right" Width="125" Margin="12,0,0,0"
+            SelectionChanged="AccountFilter_Changed" SelectedIndex="0" AutomationProperties.Name="按账号状态筛选">
+   <ComboBoxItem Content="只看正常"/><ComboBoxItem Content="全部状态"/><ComboBoxItem Content="只看封号"/>
+   <ComboBoxItem Content="只看过期"/><ComboBoxItem Content="只看停用"/>
+  </ComboBox>
+  <Grid MaxWidth="310" HorizontalAlignment="Left">
+   <TextBox x:Name="AccountSearch" Width="290" Padding="40,0,12,0" FontSize="13" TextChanged="AccountSearch_Changed"
+            AutomationProperties.Name="搜索账号、备注或环境"/>
+   <ui:SymbolIcon Symbol="Search24" HorizontalAlignment="Left" Margin="13,0" FontSize="17" Foreground="#637793" IsHitTestVisible="False"/>
+   <TextBlock x:Name="AccountSearchHint" Text="搜索账号、备注或环境" Margin="40,0,0,0" VerticalAlignment="Center"
+              Foreground="#687B96" FontSize="13" IsHitTestVisible="False"/>
+  </Grid>
+ </DockPanel>
+ <Border x:Name="AccountWarning" Grid.Row="1" Background="#FFFAEE" CornerRadius="9" Padding="12,9" Margin="0,0,0,12" Visibility="Collapsed">
+  <DockPanel>
+   <StackPanel x:Name="ConflictActions" Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Visibility="Collapsed">
+    <Button x:Name="OpenConflictTarget" Content="打开环境" Style="{StaticResource SecondaryButton}" Click="OpenConflictTarget_Click" Height="34" Padding="10,0"/>
+    <Button x:Name="ContinueAssignment" Content="刷新继续" Style="{StaticResource PrimaryButton}" Click="RefreshButton_Click" Height="34" Margin="8,0" Padding="10,0"/>
+    <Button Content="取消" Style="{StaticResource TableLink}" Click="CancelAssignment_Click"/>
+   </StackPanel>
+   <TextBlock x:Name="AccountWarningText" FontSize="13" Foreground="#884909" VerticalAlignment="Center" TextWrapping="Wrap" MaxHeight="84"
+              LineHeight="20" TextTrimming="CharacterEllipsis" ToolTipService.ShowDuration="30000"/>
+  </DockPanel>
+ </Border>
+ <Border Grid.Row="2" Background="#FAFFFFFF" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource StrokeBrush}" Padding="1">
+  <Grid>
+   <DataGrid x:Name="AccountGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+             CanUserResizeRows="False" CanUserResizeColumns="False" CanUserReorderColumns="False"
+             CanUserSortColumns="False" HeadersVisibility="Column" SelectionMode="Single" SelectionUnit="FullRow"
+             IsReadOnly="True" ClipboardCopyMode="None" FrozenColumnCount="1" EnableRowVirtualization="True"
+             EnableColumnVirtualization="False" RowHeight="64" BorderThickness="0" Background="Transparent"
+             GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#E9EEF5" RowHeaderWidth="0"
+             HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+             ColumnHeaderStyle="{StaticResource AccountHeader}" CellStyle="{StaticResource AccountCell}"
+             RowStyle="{StaticResource AccountRowStyle}" AutomationProperties.Name="账号列表">
+    <DataGrid.Columns>
+     <DataGridTemplateColumn Header="账号" Width="1.85*" MinWidth="122">
+      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+       <Button Style="{StaticResource TableLink}" Padding="1,5" Foreground="#172B46" HorizontalContentAlignment="Stretch"
+               Click="EditAccount_Click" ToolTip="{Binding IdentityHint}">
+        <StackPanel>
+         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+         <TextBlock Text="{Binding Location}" Foreground="{Binding LocationBrush}" FontSize="12" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+       </Button>
+      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+     </DataGridTemplateColumn>
+     <DataGridTemplateColumn Header="密码" Width="76">
+      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+       <Button Style="{StaticResource TableLink}" Padding="1,7" Foreground="#516580" HorizontalContentAlignment="Left"
+               Content="{Binding PasswordLabel}" Tag="password" Click="EditAccount_Click" ToolTip="编辑本机保存的密码"/>
+      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+     </DataGridTemplateColumn>
+     <DataGridTemplateColumn Header="备注" Width="1.1*" MinWidth="56">
+      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+       <Button Style="{StaticResource TableLink}" Padding="1,7" Foreground="#455570" HorizontalContentAlignment="Stretch"
+               Tag="note" Click="EditAccount_Click" ToolTip="{Binding Note}">
+        <TextBlock Text="{Binding Note}" TextTrimming="CharacterEllipsis"/>
+       </Button>
+      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+     </DataGridTemplateColumn>
+     <DataGridTemplateColumn Header="状态" Width="100">
+      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+       <ComboBox Style="{StaticResource TablePicker}" SelectedIndex="{Binding StatusIndex,Mode=OneWay}"
+                 Background="{Binding StatusBackground}" Foreground="{Binding StatusForeground}" BorderThickness="0"
+                 DropDownClosed="StatusChoice_Closed" PreviewKeyDown="RowPicker_KeyDown" PreviewMouseWheel="RowPicker_Wheel"
+                 AutomationProperties.Name="设置账号状态">
+        <ComboBoxItem Content="正常"/><ComboBoxItem Content="封号"/><ComboBoxItem Content="过期"/><ComboBoxItem Content="停用"/>
+       </ComboBox>
+      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+     </DataGridTemplateColumn>
+     <DataGridTemplateColumn Header="剩余额度" Width="1.22*" MinWidth="115">
+      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+       <DockPanel ToolTipService.ShowDuration="30000" ToolTip="{Binding QuotaDetail}">
+        <Button DockPanel.Dock="Right" Style="{StaticResource TableLink}" Padding="4,7" Margin="1,0,0,0"
+                Visibility="{Binding HasEnvironment,Converter={StaticResource BoolToVisibility}}" Click="AccountUsage_Click"
+                AutomationProperties.Name="刷新此账号额度">
+         <ui:SymbolIcon Symbol="ArrowClockwise24" FontSize="15"/>
+        </Button>
+        <StackPanel VerticalAlignment="Center">
+         <TextBlock Text="{Binding Quota}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+         <TextBlock Text="{Binding QuotaHint}" FontSize="11" Foreground="#62738B" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+       </DockPanel>
+      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+     </DataGridTemplateColumn>
+     <DataGridTemplateColumn Header="分配环境" Width="1.35*" MinWidth="116">
+      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+       <ComboBox Style="{StaticResource TablePicker}" ItemsSource="{Binding Options}" IsSynchronizedWithCurrentItem="False"
+                 SelectedItem="{Binding Selected,Mode=OneWay}" IsEnabled="{Binding CanChoose}"
+                 ToolTip="{Binding PickHint}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="选择环境"
+                 PreviewKeyDown="RowPicker_KeyDown" PreviewMouseWheel="RowPicker_Wheel" DropDownClosed="EnvironmentChoice_Closed">
+        <ComboBox.ItemTemplate><DataTemplate>
+         <TextBlock Text="{Binding Label}" ToolTip="{Binding Description}" TextTrimming="CharacterEllipsis" MaxWidth="310"/>
+        </DataTemplate></ComboBox.ItemTemplate>
+       </ComboBox>
+      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+     </DataGridTemplateColumn>
+     <DataGridTemplateColumn Header="操作" Width="146">
+      <DataGridTemplateColumn.CellTemplate><DataTemplate>
+       <StackPanel Orientation="Horizontal">
+        <Button Content="编辑" Padding="3,7" Style="{StaticResource TableLink}" Click="EditAccount_Click"/>
+        <Button Content="取出" Padding="3,7" Margin="4,0,0,0" Style="{StaticResource TableLink}" Click="ReleaseAccount_Click"
+                IsEnabled="{Binding HasEnvironment}" ToolTip="将当前登录存回账号库，清空此环境"/>
+        <Button Margin="5,0,0,0" Width="42" HorizontalContentAlignment="Center"
+                Visibility="{Binding HasEnvironment,Converter={StaticResource BoolToVisibility}}"
+                ToolTip="{Binding ActionHint}" AutomationProperties.Name="{Binding ActionHint}" Click="AccountEnvironment_Click">
+         <Button.Style>
+          <Style TargetType="Button" BasedOn="{StaticResource TableLink}">
+           <Setter Property="Content" Value="启动"/>
+           <Setter Property="Foreground" Value="#057452"/>
+           <Setter Property="Background" Value="#E2F6EF"/>
+           <Style.Triggers>
+            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+             <Setter Property="Content" Value="停止"/>
+             <Setter Property="Foreground" Value="#B12B3B"/>
+             <Setter Property="Background" Value="#FFEBEF"/>
+            </DataTrigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+           </Style.Triggers>
+          </Style>
+         </Button.Style>
+        </Button>
+       </StackPanel>
+      </DataTemplate></DataGridTemplateColumn.CellTemplate>
+     </DataGridTemplateColumn>
+    </DataGrid.Columns>
+   </DataGrid>
+   <StackPanel x:Name="AccountEmpty" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="450" Margin="20,44,20,0">
+    <ui:SymbolIcon Symbol="People24" FontSize="30" Foreground="#2259CF"/>
+    <TextBlock x:Name="AccountEmptyTitle" TextAlignment="Center" Margin="0,12,0,0" FontSize="16" FontWeight="SemiBold"/>
+    <TextBlock x:Name="AccountEmptyDetail" TextWrapping="Wrap" TextAlignment="Center" Foreground="#536885" Margin="0,6,0,0" LineHeight="21"/>
+   </StackPanel>
+  </Grid>
+ </Border>
+ <DockPanel Grid.Row="3" Margin="2,12,2,0">
+  <TextBlock x:Name="AccountCount" DockPanel.Dock="Right" Foreground="#536885" FontSize="12" Margin="12,0,0,0"/>
+  <TextBlock x:Name="AccountMessage" Foreground="#536885" FontSize="12" TextTrimming="CharacterEllipsis"/>
+ </DockPanel>
+</Grid>
+<ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="RulesPage"/></ScrollViewer>
+<Border x:Name="HistoryPage" Style="{StaticResource Paper}"/>
+<ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+<Border Style="{StaticResource Paper}"><StackPanel>
+<TextBlock Text="背景图片" FontWeight="SemiBold" FontSize="17"/>
+<Grid Height="152" Margin="0,14,0,14" ClipToBounds="True"><Image Source="{Binding Source,ElementName=Wallpaper}" Stretch="UniformToFill"/></Grid>
+<StackPanel Orientation="Horizontal"><Button Content="选择图片" Style="{StaticResource PrimaryButton}" Height="38" Click="ChooseWallpaper_Click"/><Button Margin="10,0,0,0" Content="恢复默认" Style="{StaticResource SecondaryButton}" Height="38" Click="ResetWallpaper_Click"/></StackPanel>
+<TextBlock Text="壁纸不透明度" Margin="0,22,0,8"/>
+<Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" SmallChange="0.05" ValueChanged="AppearanceChanged"/>
+<TextBlock Text="背景模糊" Margin="0,18,0,8"/>
+<Slider x:Name="BlurSlider" Minimum="0" Maximum="30" ValueChanged="AppearanceChanged"/>
+<DockPanel Margin="0,16,0,0"><ComboBox x:Name="FontSelector" Width="205" DockPanel.Dock="Right" SelectionChanged="FontChanged"><ComboBoxItem Content="微软雅黑"/><ComboBoxItem Content="宋体"/></ComboBox><TextBlock Text="界面字体" VerticalAlignment="Center"/></DockPanel>
+</StackPanel></Border></StackPanel></ScrollViewer>
+<ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+<Border Style="{StaticResource Paper}"><StackPanel>
+<TextBlock Text="启动与退出" FontSize="17" FontWeight="SemiBold"/>
+<DockPanel Margin="0,20,0,0"><CheckBox x:Name="ParallelToggle" DockPanel.Dock="Right" Style="{StaticResource SwitchStyle}" Checked="ParallelToggle_Changed" Unchecked="ParallelToggle_Changed"/><StackPanel><TextBlock Text="允许多开"/><TextBlock x:Name="ParallelSummaryText" Margin="0,5,0,0" FontSize="12" TextWrapping="Wrap"/></StackPanel></DockPanel>
+<DockPanel Margin="0,24,0,0"><CheckBox x:Name="TrayToggle" DockPanel.Dock="Right" Style="{StaticResource SwitchStyle}" Click="TrayChanged"/><TextBlock Text="关闭窗口时最小化到托盘" VerticalAlignment="Center"/></DockPanel>
+</StackPanel></Border>
+<Border Style="{StaticResource Paper}" Margin="0,16,0,0"><StackPanel><TextBlock Text="本机数据" FontSize="17" FontWeight="SemiBold"/>
+<TextBlock x:Name="StoragePath" Foreground="#60718B" Margin="0,10,0,14" TextWrapping="Wrap"/>
+<Button Content="打开数据目录" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Click="OpenStorage"/>
+<Expander Header="开源许可  ·  WPF UI 4.3.0" Margin="0,22,0,0" Expanded="LoadNotices"><TextBlock x:Name="Notices" FontSize="12" TextWrapping="Wrap" Margin="8"/></Expander>
+</StackPanel></Border>
+</StackPanel></ScrollViewer>
+</Grid></DockPanel></Grid>
+<Grid x:Name="Drawer" Grid.Row="1" Visibility="Collapsed" Background="#50132642" Panel.ZIndex="25">
+<Border x:Name="DrawerContent" Background="White" HorizontalAlignment="Right" Width="860" MaxWidth="{Binding ActualWidth,ElementName=WorkspaceContent}"/>
+</Grid>
 
-                        <Border Width="28"
-                                Height="28"
-                                CornerRadius="9"
-                                VerticalAlignment="Center"
-                                Background="{StaticResource OrangeSoftBrush}"
-                                BorderBrush="{StaticResource AccentBrush}"
-                                BorderThickness="1">
-                            <TextBlock Text="✦"
-                                       FontSize="14"
-                                       Foreground="{StaticResource AccentBrightBrush}"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </Border>
-
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="11,0,0,0">
-                            <TextBlock Text="Codex 多开器"
-                                       FontFamily="{StaticResource DisplayFont}"
-                                       FontSize="15" FontWeight="SemiBold"
-                                       Foreground="{StaticResource TextPrimaryBrush}" />
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="2"
-                                    Orientation="Horizontal"
-                                    VerticalAlignment="Center"
-                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                            <Button Style="{StaticResource WindowButton}" Content="—" Click="MinimizeButton_Click" />
-                            <Button Style="{StaticResource WindowButton}" Content="×" Click="CloseButton_Click" Margin="5,0,0,0" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <Grid x:Name="WorkspaceContent" Grid.Row="1" Margin="32,24,32,22">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <Border Margin="0,0,0,16" Padding="18,10" CornerRadius="12" Background="{StaticResource CardSurfaceBrush}">
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" x:Name="NewProfileButton" Style="{StaticResource PrimaryButton}" Height="40"
-                                Content="＋  新建环境" Click="NewProfileButton_Click"/>
-                        <Button DockPanel.Dock="Right" x:Name="RefreshButton" Style="{StaticResource SecondaryButton}" Height="40"
-                                Content="刷新" Margin="0,0,12,0" Click="RefreshButton_Click"/>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Height="40"
-                                Content="背景 ▾" Margin="0,0,12,0" Click="BackgroundMenu_Click">
-                            <Button.ContextMenu>
-                                <ContextMenu FontFamily="{StaticResource TextFont}">
-                                    <MenuItem Header="更换背景…" Click="ChooseWallpaper_Click"/>
-                                    <MenuItem Header="恢复默认背景" Click="ResetWallpaper_Click"/>
-                                </ContextMenu>
-                            </Button.ContextMenu>
-                        </Button>
-                        <Button DockPanel.Dock="Right" x:Name="UsageButton" Style="{StaticResource SecondaryButton}"
-                                Height="40" Content="一键查额度" Margin="0,0,12,0" Click="QueryUsage_Click"/>
-                        <StackPanel>
-                            <TextBlock Text="工作环境" FontWeight="SemiBold" FontSize="24"/>
-                            <TextBlock x:Name="IsolationStateText" Text="正在读取环境…" FontSize="13" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
-                    </DockPanel>
-                    </Border>
-                    <Border Grid.Row="1" Background="{StaticResource CardSurfaceBrush}" BorderThickness="1,1,1,0" BorderBrush="{StaticResource StrokeBrush}" CornerRadius="12,12,0,0" Padding="20,15">
-                        <DockPanel>
-                            <CheckBox x:Name="ParallelToggle" DockPanel.Dock="Right" Style="{StaticResource SwitchStyle}" IsChecked="False"
-                                      Checked="ParallelToggle_Changed" Unchecked="ParallelToggle_Changed" Margin="14,0,0,0"/>
-                            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                                <TextBlock Text="允许多开" FontWeight="SemiBold" HorizontalAlignment="Right" FontSize="13"/>
-                                <TextBlock x:Name="ParallelSummaryText" Text="单开 · 保留正在运行的实例" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0"/>
-                            </StackPanel>
-                            <Grid Width="310" HorizontalAlignment="Left">
-                                <TextBox x:Name="SearchBox" Style="{StaticResource InputTextBox}" Padding="38,0,12,0" TextChanged="SearchChanged"/>
-                                <Path Margin="13,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Stroke="#62728A" StrokeThickness="1.6" Data="M 12,12 L 17,17 M 14,8 A 6,6 0 1 1 2,8 A 6,6 0 1 1 14,8" IsHitTestVisible="False"/>
-                                <TextBlock x:Name="SearchHint" Text="搜索环境、账号备注或规则" Margin="38,0,0,0" Foreground="#65768D" VerticalAlignment="Center" IsHitTestVisible="False"/>
-                            </Grid>
-                        </DockPanel>
-                    </Border>
-                    <Border Grid.Row="2" Background="#38FFFFFF" BorderThickness="1" BorderBrush="{StaticResource StrokeBrush}" CornerRadius="0,0,12,12">
-                        <DockPanel>
-                            <Border DockPanel.Dock="Top" Background="#F8FAFD" Padding="20,12" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="0,0,0,1">
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="128"/><ColumnDefinition Width="424"/></Grid.ColumnDefinitions>
-                                    <TextBlock Text="环境名称" Style="{StaticResource MetricCaption}"/>
-                                    <TextBlock Grid.Column="1" Text="环境备注" Style="{StaticResource MetricCaption}"/>
-                                    <TextBlock Grid.Column="2" Text="规则来源" Style="{StaticResource MetricCaption}"/>
-                                    <TextBlock Grid.Column="3" Text="状态" Style="{StaticResource MetricCaption}"/>
-                                    <TextBlock Grid.Column="4" Text="操作" HorizontalAlignment="Right" Style="{StaticResource MetricCaption}"/>
-                                </Grid>
-                            </Border>
-                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel>
-                                    <ItemsControl x:Name="ProfileCards">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Padding="20,18" BorderBrush="#E7EDF5" BorderThickness="0,0,0,1">
-                                                    <Border.Style>
-                                                        <Style TargetType="Border">
-                                                            <Setter Property="Background" Value="#DEFFFFFF"/>
-                                                            <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#F7FAFF"/></Trigger></Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="128"/><ColumnDefinition Width="424"/></Grid.ColumnDefinitions>
-                                                        <DockPanel Margin="0,0,12,0">
-                                                            <Border Width="40" Height="40" Background="{Binding AccentSoftBrush}" CornerRadius="10" Margin="0,0,12,0">
-                                                                <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding AccentBrush}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                            </Border>
-                                                            <StackPanel VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding Title}" ToolTip="{Binding Description}" TextTrimming="CharacterEllipsis" FontSize="15" FontWeight="SemiBold"/>
-                                                                <TextBlock Text="{Binding Eyebrow}" TextTrimming="CharacterEllipsis" FontSize="12" Margin="0,3,0,0" Foreground="{StaticResource TextMutedBrush}"/>
-                                                            </StackPanel>
-                                                        </DockPanel>
-                                                        <TextBlock Grid.Column="1" Text="{Binding SecondaryValue}" ToolTip="{Binding SecondaryValue}" Style="{StaticResource MetricValue}"/>
-                                                        <TextBlock Grid.Column="2" Text="{Binding TertiaryValue}" ToolTip="{Binding TertiaryValue}" Style="{StaticResource MetricValue}"/>
-                                                        <Border Grid.Column="3" Style="{StaticResource StatusPill}" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                                                Background="{Binding StatusBackgroundBrush}" BorderBrush="{Binding StatusBorderBrush}">
-                                                            <StackPanel Orientation="Horizontal">
-                                                                <Ellipse Width="6" Height="6" Fill="{Binding StatusBrush}" Margin="0,0,6,0"/>
-                                                                <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{Binding StatusBrush}"/>
-                                                            </StackPanel>
-                                                        </Border>
-                                                        <StackPanel Grid.Column="4" HorizontalAlignment="Right" Orientation="Horizontal">
-                                                            <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="9,0" Margin="0,0,8,0"
-                                                                    Content="切换账号" Click="SwitchAccount_Click" Visibility="{Binding AccountVisibility}"/>
-                                                            <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="11,0" Content="设置" Visibility="{Binding SettingsVisibility}" Click="ProfileSettingsButton_Click"/>
-                                                            <Button Style="{StaticResource SecondaryButton}" Height="36" Padding="11,0" Margin="8,0" Content="环境与规则" Visibility="{Binding SettingsVisibility}" Click="Environment_Click"/>
-                                                            <Button Style="{StaticResource PrimaryButton}" Height="36" Width="104" Padding="4,0" FontSize="13" Content="{Binding ActionText}" Click="ProfileLaunchButton_Click"/>
-                                                            <Button Style="{StaticResource CloseEnvironmentButton}" Content="关闭"
-                                                                    IsEnabled="{Binding IsRunning}" Click="CloseEnvironment_Click"
-                                                                    ToolTip="关闭这个环境的 Codex 进程"/>
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <StackPanel x:Name="EmptyPanel" Visibility="Collapsed" Background="{StaticResource CardSurfaceBrush}" Margin="0,12">
-                                        <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" FontSize="15" FontWeight="SemiBold"/>
-                                        <TextBlock x:Name="EmptyDetail" HorizontalAlignment="Center" Margin="0,7,0,15" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"/>
-                                        <Button x:Name="EmptyAction" Style="{StaticResource SecondaryButton}" Height="36" HorizontalAlignment="Center" Click="EmptyAction_Click"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </ScrollViewer>
-                        </DockPanel>
-                    </Border>
-                    <Border Grid.Row="3" Margin="0,12,0,0" Padding="16,7" CornerRadius="9" Background="{StaticResource CardSurfaceBrush}">
-                    <DockPanel>
-                        <TextBlock x:Name="PackageVersionText" DockPanel.Dock="Right" Foreground="{StaticResource TextMutedBrush}"/>
-                        <TextBlock x:Name="RowSummary" Foreground="{StaticResource TextMutedBrush}"/>
-                    </DockPanel>
-                    </Border>
-                </Grid>
-
-                <Border x:Name="ToastHost"
+<Border x:Name="ToastHost"
                         Grid.Row="1"
                         Panel.ZIndex="40"
                         Visibility="Collapsed"
@@ -301,7 +409,7 @@
                                     <Path x:Name="DialogIcon" StrokeThickness="1.8" StrokeStartLineCap="Round"
                                           StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="24" Height="24"/>
                                 </Border>
-                                <TextBlock x:Name="DialogTitleText" FontFamily="{StaticResource DisplayFont}"
+                                <TextBlock x:Name="DialogTitleText" FontFamily="{DynamicResource DisplayFont}"
                                            TextOptions.TextFormattingMode="Ideal" FontSize="20" FontWeight="Bold"
                                            VerticalAlignment="Center" TextWrapping="Wrap"/>
                             </DockPanel>
@@ -318,7 +426,56 @@
                                 <TextBlock x:Name="CurrentAccount" TextTrimming="CharacterEllipsis" Margin="0,0,0,10"/>
                                 <ComboBox x:Name="AccountChoices" Height="40" SelectionChanged="AccountChoiceChanged"
                                           AutomationProperties.Name="选择登录账号"/>
-                                <CheckBox x:Name="LaunchAfterSwitch" Content="切换后启动此环境" Margin="0,12,0,0"/>
+                                <Border x:Name="SwitchWarning" Visibility="Collapsed" Margin="0,12,0,0"
+                                        Padding="12,9" Background="#FFF7E8" CornerRadius="8">
+                                    <TextBlock x:Name="SwitchWarningText" Foreground="#924609" FontSize="13"
+                                               LineHeight="20" TextWrapping="Wrap"/>
+                                </Border>
+                                <CheckBox x:Name="LaunchAfterSwitch" Content="切换后启动此环境" Margin="0,12,0,0"
+                                          Click="LaunchAfterSwitch_Click"/>
+                            </StackPanel>
+                            <StackPanel x:Name="AccountEditor" Visibility="Collapsed" Margin="0,14,0,0">
+                                <TextBlock x:Name="DetectedAccount" Foreground="#536885" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="118"/></Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Text="账号" Margin="0,0,0,6"/>
+                                        <Grid>
+                                            <TextBox x:Name="EditAccountName" MaxLength="200" FontSize="14" AutomationProperties.Name="本机账号名称" TextChanged="EditAccountName_Changed"/>
+                                            <TextBlock x:Name="NameHint" Text="留空使用识别到的账号" IsHitTestVisible="False" Margin="13,0" VerticalAlignment="Center" Foreground="#71839A" FontSize="12"/>
+                                        </Grid>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="状态" Margin="0,0,0,6"/>
+                                        <ComboBox x:Name="EditAccountStatus" AutomationProperties.Name="账号状态" FontSize="13">
+                                            <ComboBoxItem Content="正常"/><ComboBoxItem Content="封号"/><ComboBoxItem Content="过期"/><ComboBoxItem Content="停用"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+                                <DockPanel Margin="0,12,0,5">
+                                    <CheckBox x:Name="ClearPassword" Content="清除已存密码" DockPanel.Dock="Right" FontSize="12"
+                                              Checked="ClearPassword_Changed" Unchecked="ClearPassword_Changed"/>
+                                    <TextBlock Text="密码" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <DockPanel>
+                                    <Button x:Name="ViewPassword" Content="按住查看" DockPanel.Dock="Right" Margin="8,0,0,0" Padding="12,0" Height="40"
+                                            Style="{StaticResource SecondaryButton}" PreviewMouseLeftButtonDown="ViewPassword_Down"
+                                            PreviewMouseLeftButtonUp="ViewPassword_Up" MouseLeave="ViewPassword_Leave"
+                                            LostMouseCapture="ViewPassword_LostCapture" PreviewKeyDown="ViewPassword_KeyDown" PreviewKeyUp="ViewPassword_KeyUp"/>
+                                    <Grid>
+                                        <PasswordBox x:Name="EditPassword" FontSize="14" MaxLength="1024" PasswordChanged="EditPassword_Changed"
+                                                     AutomationProperties.Name="本机保存的密码"/>
+                                        <TextBlock x:Name="PasswordHint" IsHitTestVisible="False" Margin="13,0,8,0" VerticalAlignment="Center"
+                                                   Foreground="#71839A" FontSize="12"/>
+                                        <Border x:Name="VisiblePassword" Visibility="Collapsed" BorderThickness="1" BorderBrush="#A2BDED"
+                                                Background="#F3F7FE" CornerRadius="10" Padding="12,0">
+                                            <TextBlock x:Name="PasswordText" VerticalAlignment="Center" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                                        </Border>
+                                    </Grid>
+                                </DockPanel>
+                                <TextBlock Text="备注" Margin="0,12,0,6"/>
+                                <TextBox x:Name="EditNote" Height="65" MaxLength="1000" TextWrapping="Wrap" AcceptsReturn="True"
+                                         FontSize="13" VerticalContentAlignment="Top" Padding="12,8" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="账号备注"/>
                             </StackPanel>
                             <TextBlock x:Name="DialogBodyText"
                                        Foreground="{StaticResource TextSecondaryBrush}"
@@ -354,4 +511,4 @@
             </Grid>
         </Grid>
     </Border>
-</Window>
+</ui:FluentWindow>

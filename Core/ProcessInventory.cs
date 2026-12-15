@@ -202,6 +202,22 @@ public static class ProcessInventory
         profileId.All(character =>
             char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
 
+    internal static Dictionary<string, ChatGptProcessSnapshot> SelectSwitchTargets(
+        IReadOnlyList<ChatGptProcessOwnership> roots, string? source, string target)
+    {
+        var result = new Dictionary<string, ChatGptProcessSnapshot>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in roots)
+        {
+            var id = root.IsRuntimeCache ? root.ProfileId : AccountVault.Personal;
+            if (id == null) continue;
+            var key = id.Equals(target, StringComparison.OrdinalIgnoreCase) ? target :
+                id.Equals(source, StringComparison.OrdinalIgnoreCase) ? source : null;
+            if (key != null && !result.TryAdd(key, root.Process))
+                throw new InvalidOperationException("同一环境有多个 Codex 进程，请手动关闭后重试。");
+        }
+        return result;
+    }
+
     internal static ChatGptProcessSnapshot? FindCloseTarget(LauncherPaths paths, string? profileId, string? installLocation)
     {
         var matches = ClassifyChatGptRoots(paths).Where(item => profileId is null

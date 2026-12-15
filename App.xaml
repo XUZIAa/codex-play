@@ -4,6 +4,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <ui:ThemesDictionary xmlns:ui="clr-namespace:Wpf.Ui.Markup;assembly=Wpf.Ui" Theme="Light"/>
+                <ui:ControlsDictionary xmlns:ui="clr-namespace:Wpf.Ui.Markup;assembly=Wpf.Ui"/>
                 <ResourceDictionary Source="Themes/DarkTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

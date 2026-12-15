@@ -4,9 +4,52 @@ using System.Text.Json;
 
 namespace CodexChannelLauncher.Core;
 
+internal sealed class UsageCache
+{
+    private readonly Dictionary<string, UsageSnapshot> values = [];
+    private readonly Dictionary<string, UsageSnapshot> byAccount = [];
+    private readonly Dictionary<string, long> stamps = [];
+    internal void Set(string id, UsageSnapshot snapshot, string? fingerprint = null)
+    {
+        values[id] = snapshot;
+        if (fingerprint != null && snapshot.Windows.Length > 0) byAccount[fingerprint] = snapshot;
+    }
+    internal UsageSnapshot? Get(string id) => values.GetValueOrDefault(id);
+    internal UsageSnapshot? ForAccount(string fingerprint) => byAccount.GetValueOrDefault(fingerprint);
+    internal void Invalidate(string id) => values.Remove(id);
+    internal void Clear() { values.Clear(); byAccount.Clear(); }
+    internal bool Track(string id, long stamp)
+    {
+        var changed = stamps.TryGetValue(id, out var last) && last != stamp;
+        if (changed) values.Remove(id);
+        stamps[id] = stamp;
+        return changed;
+    }
+}
+
+internal sealed record QuotaWindow(string Label, double Remaining, string Reset);
+internal sealed record UsageSnapshot(string Plan, QuotaWindow[] Windows, string Details)
+{
+    public DateTime CheckedAt { get; } = DateTime.Now;
+    public string Summary => Windows.Length == 0 ? Details.Split('\n')[0].Trim() :
+        string.Join("   ", Windows.Select(w => $"{w.Label}剩余 {w.Remaining:0.#}%"));
+}
+
 internal static class AccountUsage
 {
-    internal static async Task<string> ReadAsync(string cli, string home, string[] scrub,
+    internal static async Task<(UsageSnapshot Usage, string? Fingerprint)> ReadVerifiedAsync(
+        string home, string? expected, Func<Task<UsageSnapshot>> read)
+    {
+        var identity = AccountVault.UsageIdentity(home);
+        if (expected == null || identity == expected)
+        {
+            var usage = await read();
+            if (AccountVault.UsageIdentity(home) == identity) return (usage, identity);
+        }
+        return (new("", [], "登录已变化，请刷新账号"), null);
+    }
+
+    internal static async Task<UsageSnapshot> ReadAsync(string cli, string home, string[] scrub,
         CancellationToken cancellation)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -40,16 +83,16 @@ internal static class AccountUsage
             await input.WriteLineAsync("""{"method":"initialized"}""");
             await input.WriteLineAsync("""{"id":2,"method":"account/rateLimits/read"}""");
             using var rates = await ReceiveAsync(process.StandardOutput, 2, token);
-            var quota = FormatLimits(rates.RootElement);
+            var quota = ParseLimits(rates.RootElement);
             await input.WriteLineAsync("""{"id":3,"method":"account/usage/read"}""");
             try
             {
                 using var usage = await ReceiveAsync(process.StandardOutput, 3, token);
-                return quota + Environment.NewLine + FormatUsage(usage.RootElement);
+                return quota with { Details = quota.Details + Environment.NewLine + FormatUsage(usage.RootElement) };
             }
             catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
             {
-                return quota + Environment.NewLine + "用量查询超时";
+                return quota with { Details = quota.Details + Environment.NewLine + "用量查询超时" };
             }
         }
         finally
@@ -91,12 +134,12 @@ internal static class AccountUsage
         };
     }
 
-    internal static string FormatLimits(JsonElement message)
+    internal static UsageSnapshot ParseLimits(JsonElement message)
     {
         var result = Field(message, "result");
         var limits = Field(Field(result, "rateLimitsByLimitId"), "codex");
         if (limits.ValueKind != JsonValueKind.Object) limits = Field(result, "rateLimits");
-        var windows = new List<string>();
+        var windows = new List<QuotaWindow>();
         foreach (var key in new[] { "primary", "secondary" })
         {
             var window = Field(limits, key);
@@ -110,9 +153,11 @@ internal static class AccountUsage
             var reset = Field(window, "resetsAt");
             var time = reset.ValueKind == JsonValueKind.Number && reset.TryGetInt64(out var seconds)
                 ? $"（{DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime:MM-dd HH:mm} 重置）" : "";
-            windows.Add($"{label}剩余 {Math.Clamp(100 - percent.GetDouble(), 0, 100):0.#}%{time}");
+            windows.Add(new(label, Math.Clamp(100 - percent.GetDouble(), 0, 100), time));
         }
-        return windows.Count == 0 ? "额度 · " + Error(message) : string.Join("    ", windows);
+        var details = windows.Count == 0 ? "额度 · " + Error(message) :
+            string.Join("    ", windows.Select(w => $"{w.Label}剩余 {w.Remaining:0.#}%{w.Reset}"));
+        return new(Field(limits, "planType").ToString(), windows.ToArray(), details);
     }
 
     internal static string FormatUsage(JsonElement message)

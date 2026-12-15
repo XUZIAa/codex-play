@@ -1,9 +1,9 @@
-<Window xml:lang="zh-CN" FontFamily="{StaticResource TextFont}" x:Class="CodexChannelLauncher.EnvironmentWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="环境与规则" Width="960" Height="700" MinWidth="840" MinHeight="600" WindowStartupLocation="CenterOwner" Background="#FFFFFF" Foreground="#172B46">
+<UserControl xml:lang="zh-CN" FontFamily="{DynamicResource TextFont}" x:Class="CodexChannelLauncher.EnvironmentWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Background="#FFFFFF" Foreground="#172B46">
  <DockPanel Margin="24">
   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
-   <Button DockPanel.Dock="Right" Content="查看历史" Click="History" Style="{StaticResource SecondaryButton}"/>
-   <Button DockPanel.Dock="Right" Margin="0,0,10,0" Content="打开 Codex 换号" Click="Login" Style="{StaticResource SecondaryButton}" ToolTip="打开当前环境后，在 Codex 账号菜单内切换登录"/>
+   <Button DockPanel.Dock="Right" Content="取消" Click="Cancel" Style="{StaticResource SecondaryButton}"/>
+   <Button DockPanel.Dock="Right" Margin="0,0,10,0" Content="打开 Codex" Click="Login" Style="{StaticResource SecondaryButton}" ToolTip="打开当前环境后，在 Codex 账号菜单内切换登录"/>
    <TextBlock x:Name="Heading" FontSize="22" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
   </DockPanel>
   <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
@@ -12,10 +12,10 @@
    <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#90520A"/>
   </DockPanel>
   <Grid>
-   <Grid.ColumnDefinitions><ColumnDefinition Width="340"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
    <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="0,0,8,0">
-     <TextBlock Text="账号备注" Margin="0,0,0,6"/>
+     <TextBlock Text="环境备注" Margin="0,0,0,6"/>
      <TextBox x:Name="LabelBox" MaxLength="64" Style="{StaticResource InputTextBox}"/>
      <TextBlock Text="仅用于区分环境。实际登录账号以 Codex 为准。" Foreground="#435572" TextWrapping="Wrap" Margin="0,6,0,16"/>
      <TextBlock Text="全局规则来源" Margin="0,0,0,6"/>
@@ -46,4 +46,4 @@
    </DockPanel>
   </Grid>
  </DockPanel>
-</Window>
+</UserControl>

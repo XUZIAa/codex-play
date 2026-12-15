@@ -20,6 +20,16 @@ public partial class App : Application
         {
             EnsureWindowsDirectoryEnvironment();
             base.OnStartup(e);
+            if (TryReadOutputArgument(e.Args, "--render-preview", out var previewOutput))
+            {
+                var root = Directory.CreateTempSubdirectory("CodexPlay-preview-").FullName;
+                diagnosticPath = Path.Combine(root, "startup-error.log");
+                var previewPaths = new LauncherPaths(new LauncherPathOverrides(
+                    Path.Combine(root, "user"), Path.Combine(root, "local"), Path.Combine(root, "roaming")));
+                MainWindow = new MainWindow(new ProfileCoordinator(previewPaths), previewOutput);
+                MainWindow.Show();
+                return;
+            }
             TryDeleteFile(diagnosticPath);
 
             var coordinator = new ProfileCoordinator();
@@ -66,23 +76,20 @@ public partial class App : Application
                 return;
             }
 
-            if (!TryReadOutputArgument(e.Args, "--render-preview", out var previewOutput))
-            {
-                restoreRequest = new EventWaitHandle(false, EventResetMode.AutoReset,
-                    "CodexChannelLauncher.Restore", new NamedWaitHandleOptions
-                    {
-                        CurrentUserOnly = true,
-                        CurrentSessionOnly = true
-                    }, out var firstInstance);
-                if (!firstInstance)
+            restoreRequest = new EventWaitHandle(false, EventResetMode.AutoReset,
+                "CodexChannelLauncher.Restore", new NamedWaitHandleOptions
                 {
-                    restoreRequest.Set();
-                    Shutdown();
-                    return;
-                }
+                    CurrentUserOnly = true,
+                    CurrentSessionOnly = true
+                }, out var firstInstance);
+            if (!firstInstance)
+            {
+                restoreRequest.Set();
+                Shutdown();
+                return;
             }
 
-            var window = new MainWindow(coordinator, previewOutput);
+            var window = new MainWindow(coordinator);
             MainWindow = window;
             window.Show();
             if (restoreRequest is not null)

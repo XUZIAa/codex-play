@@ -18,6 +18,10 @@ public sealed class EnvironmentPreferences
     public int SchemaVersion { get; init; } = 1;
     public HistoryScope HistoryScope { get; set; }
     public bool AllowParallel { get; set; }
+    public double WallpaperOpacity { get; set; } = 0.14;
+    public double WallpaperBlur { get; set; } = 5;
+    public string FontFamily { get; set; } = "Microsoft YaHei UI";
+    public bool CloseToTray { get; set; } = true;
     public Dictionary<string, EnvironmentOptions> Environments { get; init; } = [];
     public Dictionary<string, RuleTemplate> RuleTemplates { get; init; } = [];
 

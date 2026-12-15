@@ -6,14 +6,14 @@ using Microsoft.Win32;
 
 namespace CodexChannelLauncher;
 
-public partial class EnvironmentWindow : Window
+public partial class EnvironmentWindow : UserControl
 {
     private readonly ProfileCoordinator coordinator;
     private readonly string id;
     private readonly EnvironmentPreferences prefs;
     private readonly EnvironmentOptions original;
     private bool working;
-    public string? LaunchId { get; private set; }
+    public event Action<string?>? Finished;
     private RuleMode Selected => (RuleMode)Mode.SelectedIndex;
 
     public EnvironmentWindow(ProfileCoordinator scoped, string profileId, string title)
@@ -29,7 +29,7 @@ public partial class EnvironmentWindow : Window
         Mode.SelectedIndex = (int)original.RuleMode;
         if (Selected == RuleMode.Template) Templates.SelectedValue = original.RuleSource;
         else Source.Text = original.RuleSource;
-        Closing += (_, args) => args.Cancel = working;
+
         Loaded += async (_, _) => await RenderAsync();
     }
 
@@ -50,12 +50,12 @@ public partial class EnvironmentWindow : Window
         if (Selected == RuleMode.Directory)
         {
             var dialog = new OpenFolderDialog { Title = "选择规则库目录" };
-            if (dialog.ShowDialog(this) == true) Source.Text = dialog.FolderName;
+            if (dialog.ShowDialog(Window.GetWindow(this)) == true) Source.Text = dialog.FolderName;
         }
         else
         {
             var dialog = new OpenFileDialog { Filter = "Markdown|*.md" };
-            if (dialog.ShowDialog(this) == true) Source.Text = dialog.FileName;
+            if (dialog.ShowDialog(Window.GetWindow(this)) == true) Source.Text = dialog.FileName;
         }
     }
 
@@ -85,7 +85,7 @@ public partial class EnvironmentWindow : Window
             if (bytes > 32768)
             {
                 Status.Text = $"{bytes:N0} 字节 · 超过 32 KiB，Codex 可能截断规则";
-                if (save && MessageBox.Show(this, Status.Text + "。仍然保存完整文件？", "规则长度",
+                if (save && MessageBox.Show(Window.GetWindow(this), Status.Text + "。仍然保存完整文件？", "规则长度",
                     MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
             }
             if (!save) return;
@@ -100,7 +100,7 @@ public partial class EnvironmentWindow : Window
                 current.RuleTemplates.Add(key, new(name, options.RuleMode, options.RuleSource));
             }));
             working = false;
-            DialogResult = true;
+            Finished?.Invoke(null);
         }
         catch (Exception ex) { Status.Text = ex.Message; }
         finally { working = false; IsEnabled = true; }
@@ -109,7 +109,7 @@ public partial class EnvironmentWindow : Window
     private void RemoveTemplate(object sender, RoutedEventArgs e)
     {
         if (Templates.SelectedValue is not string key) return;
-        if (MessageBox.Show(this, "确定删除所选模板？", "规则模板", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(Window.GetWindow(this), "确定删除所选模板？", "规则模板", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         try
         {
             EnvironmentPreferences.Update(coordinator.Paths, data =>
@@ -128,19 +128,11 @@ public partial class EnvironmentWindow : Window
 
     private void Login(object sender, RoutedEventArgs e)
     {
-        LaunchId = id;
-        Close();
+        Finished?.Invoke(id);
     }
 
-    private void History(object sender, RoutedEventArgs e)
+    private void Cancel(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            var window = new HistoryWindow(coordinator, id) { Owner = this };
-            if (window.ShowDialog() != true) return;
-            LaunchId = window.SelectedId;
-            Close();
-        }
-        catch (Exception ex) { Status.Text = ex.Message; }
+        if (!working) Finished?.Invoke(null);
     }
 }
